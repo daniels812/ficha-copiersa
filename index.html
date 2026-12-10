@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ficha de visita Copiersa</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: herramienta de trabajo, clara y precisa, para mostrar al cliente.
+   IDEA: hoja de inspección técnica con medidores, como el tablero de un instrumento.
+   PICTURE: los medidores de desgaste y el gran total procesado son la imagen.
+   COLOUR and TYPE: aluminio, negro y un puntero naranja; Geist.
+   LAYOUT: datos a la izquierda, lectura en vivo a la derecha; se apila en pantallas angostas. */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#fff,#1e2023);--ink:light-dark(#121314,#eceef0);--mut:light-dark(#62666c,#9aa0a6);--line:light-dark(#d3d5d9,#30343a);--acc:#ff4f00;--ok:light-dark(#1d7a46,#4cc38a);--warn:light-dark(#b25e00,#ffb35c);--bad:light-dark(#c4261d,#ff7a70)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0;text-wrap:balance}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:18px max(4vw,16px);border-bottom:1px solid var(--line)}
+header h1{font-size:clamp(24px,3vw,34px);font-weight:700}
+.tabs{display:flex;gap:6px;background:var(--card);padding:4px;border-radius:12px;border:1px solid var(--line)}
+.tabs button{border:0;background:none;color:var(--mut);font:500 15px Geist,sans-serif;padding:10px 16px;border-radius:9px;min-height:44px;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:20px;padding:20px max(4vw,16px);max-width:1300px;margin:auto}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px}
+.card h2{font-size:18px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+input,select,textarea{width:100%;font:16px Geist,sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.hist{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:6px 10px;align-items:center}
+.hist span{font-size:14px}.hist .h{font-size:12px;color:var(--mut)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1;min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;font:500 15px Geist,sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+.note{font-size:13px;color:var(--mut)}
+.int{border-left:4px solid var(--acc)}
+body.cli .int{display:none}
+</style>
+<header>
+  <div class="hb"><img class="hlogo" src="logo-copiersa.jpg" alt="Copiersa"><h1><span class="vt">Ficha de visita</span><span class="ct">Informe de su equipo</span></h1></div>
+  <div class="tabs" role="group" aria-label="Vista">
+    <button id="vCli" aria-pressed="false">Vista cliente</button>
+    <button id="vVen" aria-pressed="true">Vista vendedor</button>
+    <button id="vPro" aria-pressed="false">Propuesta</button>
+    <button id="vPdf" aria-pressed="false">Proforma</button>
+  </div>
+</header>
+
+<main class="wrap">
+<section>
+  <div class="card">
+    <h2>1. Conversación</h2>
+    <div class="row">
+      <div><label for="cliente">Cliente</label><input id="cliente" placeholder="Razón social"></div>
+      <div><label for="contacto">Contacto</label><input id="contacto"></div>
+    </div>
+    <label>¿Cómo está con el servicio?</label>
+    <div class="seg" id="satis">
+      <button data-v="Contento">Contento</button><button data-v="Neutral">Neutral</button><button data-v="Molesto">Molesto</button>
+    </div>
+    <label for="problemas">Problemas que comenta</label>
+    <textarea id="problemas" rows="2" placeholder="Atascos, manchas, lentitud, escaneo…"></textarea>
+  </div>
+
+  <div class="card">
+    <h2>2. Equipo</h2>
+    <label for="q">Buscar equipo cargado del CRM (cliente, modelo o serie)</label>
+    <input id="q" type="search" placeholder="Cliente, modelo o serie" autocomplete="off">
+    <div id="res" class="resl"></div>
+    <div class="eqio"><button type="button" id="eqExp">Exportar clientes</button><button type="button" id="eqImp">Cargar clientes</button><input id="eqFile" type="file" accept=".json,application/json" hidden></div><div class="note" id="eqMsg" role="status"></div>
+    <button type="button" id="bRes" class="pick" style="margin-top:8px">Ver todos los equipos de este cliente</button>
+    <div class="note" id="crmNote"></div>
+    <div class="row">
+      <div><label for="modelo">Modelo</label><input id="modelo" placeholder="IMC3000"></div>
+      <div><label for="serie">Serie</label><input id="serie"></div>
+      <div><label for="tipo">Situación</label><select id="tipo"><option>Vendido</option><option>Arriendo</option><option>ALL IN</option><option>Mantenimiento</option><option>Demo</option></select></div>
+      <div><label for="actual">Contador actual</label><input id="actual" type="number" inputmode="numeric" placeholder="Foto del contador"></div>
+    </div>
+    <label>Cortes (fecha y contador de cada uno, del CRM)</label>
+    <div class="hist" id="hist"></div>
+    <label for="primer">Primer reporte del equipo en Copiersa</label>
+    <input id="primer" type="date">
+  </div>
+
+  <div class="card">
+    <h2>3. Datos del modelo</h2>
+    <div class="row">
+      <div><label for="recom">Volumen mensual recomendado</label><input id="recom" type="number" inputmode="numeric" placeholder="ej. 8000"></div>
+      <div><label for="intPrev">Preventivo cada (clics)</label><input id="intPrev" type="number" inputmode="numeric" value="15000"></div>
+      <div><label for="vidaKit">Duración del kit (clics)</label><input id="vidaKit" type="number" inputmode="numeric" placeholder="ej. 120000"></div>
+      <div><label for="intOH">Overhaul cada (clics, ajustable)</label><input id="intOH" type="number" inputmode="numeric" value="150000"></div>
+      <div><label for="vidaEq">Vida útil del equipo (años)</label><input id="vidaEq" type="number" inputmode="decimal" value="3"></div>
+      <div><label for="vidaClics">Vida útil del equipo (clics totales)</label><input id="vidaClics" type="number" inputmode="numeric" placeholder="ej. 600000"></div>
+    </div>
+  </div>
+
+  <div class="card int">
+    <h2>4. Negocio (solo vendedor)</h2>
+    <div class="row">
+      <div><label for="clic">Clic B/N actual o propuesto (USD)</label><input id="clic" type="number" step="0.001" inputmode="decimal" value="0.02"></div>
+      <div><label for="minimo">Pago mínimo mensual (USD)</label><input id="minimo" type="number" inputmode="decimal" value="100"></div>
+      <div><label for="inv">Inversión en el equipo (USD)</label><input id="inv" type="number" inputmode="decimal"></div>
+      <div><label for="pventa">Precio de venta del equipo nuevo (USD)</label><input id="pventa" type="number" inputmode="decimal"></div>
+      <div><label for="pant">Precio al que se vendió el anterior (USD)</label><input id="pant" type="number" inputmode="decimal"></div>
+      <div><label for="saldo">Saldo pendiente en Bones (USD)</label><input id="saldo" type="number" inputmode="decimal" value="0"></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:520px){.big{grid-template-columns:minmax(0,1fr)}}
+.kpi .n{font-size:clamp(28px,3.6vw,44px);font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums}
+.kpi .l{font-size:13px;color:var(--mut)}
+.kpi .s{font-size:14px;margin-top:4px}
+.meter{margin:14px 0}
+.meter .t{display:flex;justify-content:space-between;gap:10px;font-size:15px}
+.meter .t b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{height:14px;border-radius:7px;background:var(--bg);border:1px solid var(--line);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;border-radius:7px;transition:width .4s}
+.estado{font-size:clamp(22px,2.6vw,30px);font-weight:700;margin:6px 0 2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chip{border-radius:999px;padding:6px 12px;font-size:14px;border:1px solid var(--line)}
+.op{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0}
+.op h3{font-size:16px;margin-bottom:4px}
+.op.on{border-color:var(--acc);box-shadow:inset 4px 0 0 var(--acc)}
+.op ul{margin:6px 0 0;padding-left:18px;font-size:14px}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.acts button{flex:1;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:500 15px Geist,sans-serif;cursor:pointer}
+.acts .p{background:var(--acc);color:#fff;border-color:var(--acc)}
+#hlist{list-style:none;padding:0;margin:8px 0 0;font-size:14px}
+#hlist li{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding:8px 0}
+#hlist button{border:0;background:none;color:var(--acc);font:500 14px Geist,sans-serif;cursor:pointer;min-height:36px}
+</style>
+<section>
+  <div class="card">
+    <div class="note" id="cab">Cliente · equipo</div>
+    <div class="estado" id="estado">Ingresa el contador actual</div>
+    <div class="chips" id="chips"></div>
+  </div>
+  <div class="card big">
+    <div class="kpi"><div class="l">Total procesado</div><div class="n" id="kTot">—</div><div class="s note">desde la instalación</div></div>
+    <div class="kpi"><div class="l">Promedio mensual</div><div class="n" id="kProm">—</div><div class="s" id="kTend"></div></div>
+    <div class="kpi"><div class="l">Meses de uso</div><div class="n" id="kMes">—</div><div class="s note" id="kMesC"></div></div>
+  </div>
+  <div class="card">
+    <h2>Estado del equipo</h2>
+    <div id="meters"></div>
+    <div class="note" id="cortes"></div>
+  </div>
+  <div class="card int">
+    <h2>Análisis del vendedor</h2>
+    <div id="cc"></div>
+    <div id="ops"></div>
+    <div id="rent"></div>
+  </div>
+  <div class="card">
+    <div class="acts">
+      <button class="p" id="bCopy">Copiar resumen</button>
+      <button id="bSave">Guardar visita</button>
+      <button id="bNew">Nueva ficha</button>
+    </div>
+    <div class="note" id="msg" role="status"></div>
+    <ul id="hlist"></ul>
+  </div>
+</section>
+</main>
+
+<style>
+#prop{display:none;max-width:900px;margin:auto;padding:20px max(4vw,16px)}
+body.pro main{display:none}body.pro #prop{display:block}
+.pcab{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;border-bottom:3px solid var(--ink);padding-bottom:12px;margin-bottom:18px}
+.pcab h2{font-size:clamp(26px,3.4vw,38px)}
+.opt{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin-bottom:14px;display:grid;grid-template-columns:56px minmax(0,1fr);gap:4px 14px}
+.opt .num{grid-row:span 3;width:48px;height:48px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font:700 22px Geist,sans-serif}
+.opt.sel{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}.opt.sel .num{background:var(--acc);color:#fff}
+.opt h3{font-size:22px}
+.opt p,.opt li{font-size:16px;margin:4px 0}
+.opt ul{padding-left:18px;margin:6px 0}
+.pick{justify-self:start;margin-top:8px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:500 15px Geist,sans-serif;cursor:pointer}
+.opt.sel .pick{background:var(--acc);color:#fff;border-color:var(--acc)}
+.tar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;align-items:center;margin:8px 0}
+.tar span{font-size:16px}
+.tar .v{display:flex;align-items:center;gap:8px;justify-content:flex-end;white-space:nowrap}
+.tar s{color:var(--mut)}
+.tar input{width:110px;text-align:right;font-variant-numeric:tabular-nums}
+.tar input.ch{border-color:var(--acc);color:var(--acc);font-weight:700}
+.est{font-size:15px;margin-top:6px}
+.obs textarea{min-height:110px;background-image:repeating-linear-gradient(transparent 0 31px,var(--line) 31px 32px);line-height:32px;padding-top:0}
+</style>
+<section id="prop" aria-label="Propuesta para el cliente">
+  <div class="pcab"><div><img class="plogo" src="logo-copiersa.jpg" alt="Copiersa"><div class="note">Propuesta de servicio</div><h2 id="pCli">Cliente</h2></div><div class="note" id="pEq" style="text-align:right"></div></div>
+  <p id="pEst" style="font-size:17px;margin:0 0 16px"></p>
+  <div class="opt" data-o="1"><div class="num">1</div><h3>Reparación</h3>
+    <div><p><b>Reparación simple:</b> se cambia solo la pieza que falla y se hace el mantenimiento correctivo. Conviene cuando el equipo está en buen estado general.</p>
+    <p><b>Reparación completa:</b> cambio del kit o de la unidad completa con mantenimiento preventivo profundo. Deja el equipo listo para un nuevo ciclo de uso.</p></div>
+    <button class="pick">Elegir esta opción</button></div>
+  <div class="opt" data-o="2"><div class="num">2</div><h3>Actualizar el equipo</h3>
+    <div><p>Un equipo nuevo acorde a lo que usted imprime hoy, más grande o más pequeño según su volumen.</p>
+    <ul><li>Pago de contado con descuento, tarjeta de crédito hasta 3 meses sin intereses (6 meses con Banco Pichincha) o crédito directo.</li><li>Recibimos su equipo actual como parte de pago.</li><li>Instalación y garantía según el equipo elegido.</li></ul></div>
+    <button class="pick">Elegir esta opción</button></div>
+  <div class="opt" data-o="3"><div class="num">3</div><h3>Outsourcing / renta</h3>
+    <div><p>Usted paga solo por lo que imprime, sin invertir en el equipo.</p>
+    <div class="tar" id="tar"></div>
+    <label for="pInc">Incluye</label><input id="pInc" value="Equipo, mantenimientos, repuestos, tóner y monitoreo del equipo">
+    <div class="est" id="pEstR"></div></div>
+    <button class="pick">Elegir esta opción</button></div>
+  <div class="card obs"><label for="pObs">Observaciones</label><textarea id="pObs" rows="3"></textarea></div>
+  <div class="acts"><button class="p" id="pCopy">Copiar propuesta</button></div>
+  <div class="note" id="pMsg" role="status"></div>
+</section>
+
+<style>
+.resl{display:grid;gap:6px;margin-top:6px}
+.resl button{display:flex;justify-content:space-between;gap:10px;text-align:left;min-height:48px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:15px Geist,sans-serif;cursor:pointer}
+.resl button span{color:var(--mut);white-space:nowrap}
+.eqio{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.eqio button{min-height:40px;padding:6px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:14px Geist,sans-serif;cursor:pointer}body.cli .eqio,body.cli #eqMsg{display:none}
+#resu{display:none;max-width:1100px;margin:auto;padding:20px max(4vw,16px)}
+body.res main,body.res #prop{display:none}body.res #resu{display:block}
+#resu table{width:100%;border-collapse:collapse;background:var(--card);border-radius:14px;overflow:hidden}
+#resu th,#resu td{padding:10px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+#resu th:first-child,#resu td:first-child{text-align:left}
+#resu th{font-size:13px;color:var(--mut);font-weight:500}
+#resu tbody tr{cursor:pointer}
+</style>
+<section id="resu" aria-label="Equipos del cliente">
+  <div class="pcab"><div><div class="note">Todos los equipos del cliente</div><h2 id="rCli">Cliente</h2></div><button class="pick" id="rBack">Volver a la ficha</button></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Equipo</th><th>Contador</th><th>Total procesado</th><th>Prom. mensual</th><th>Meses en cliente</th><th>Preventivo</th><th>Overhaul / kit</th><th>Edad (años)</th><th>Estado</th></tr></thead><tbody id="rBody"></tbody></table></div>
+  <p class="note">Toca un equipo para abrir su ficha. Los porcentajes usan los intervalos de la sección 3 de la ficha. El contador es el último del CRM.</p>
+</section>
+<script>
+{
+const $=id=>document.getElementById(id);
+const cortes=[['inst','Instalación o venta'],['vis','Última visita técnica'],['prev','Último preventivo'],['oh','Último overhaul'],['kit','Último cambio de kit'],['rec','Corte reciente (hace 3 o 12 meses)']];
+$('hist').innerHTML='<span class="h">Corte</span><span class="h">Fecha</span><span class="h">Contador</span>'+cortes.map(([k,l])=>`<span>${l}</span><input id="d_${k}" type="date" aria-label="Fecha ${l}"><input id="c_${k}" type="number" inputmode="numeric" aria-label="Contador ${l}">`).join('');
+const fields=['cliente','contacto','problemas','modelo','serie','tipo','actual','primer','recom','intPrev','vidaKit','vidaEq','intOH','vidaClics','clic','minimo','inv','pventa','pant','saldo',...cortes.flatMap(([k])=>['d_'+k,'c_'+k])];
+let satis='';
+const EQ0=[];
+let EQ=(()=>{try{const x=JSON.parse(localStorage.getItem('ficha_eq')||'null');if(Array.isArray(x)&&x.length)return x}catch(e){}return EQ0})();
+const lbl=e=>`${e.cliente} · ${e.modelo} · ${e.serie}`;
+const corto=s=>s.replace('UNIDAD EDUCATIVA PARTICULAR ','U.E. ');
+const normq=s=>(s||'').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+function buscar(){const q=normq(document.getElementById('q').value).trim();const m=q?EQ.map((e,i)=>[e,i]).filter(([e])=>normq(lbl(e)).includes(q)).slice(0,10):[];document.getElementById('res').innerHTML=m.map(([e,i])=>`<button type="button" data-i="${i}"><b>${esc(corto(e.cliente))}</b><span>${esc(e.modelo)} · ${esc(e.serie)}</span></button>`).join('')||(q?'<p class="note">Sin resultados. Pídeme que lo cargue desde el CRM.</p>':'')}
+const cutOf=e=>{const c={};cortes.forEach(([k])=>{const v=e.c[k];c[k]={d:v?pd(v[0]):null,c:v?v[1]:null}});return c};
+const num=id=>{const v=parseFloat($(id).value);return isNaN(v)?null:v};
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const pd=s=>{if(!s)return null;const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const meses=d=>d?Math.max((today()-d)/864e5/30.44,0):null;
+const f0=n=>n==null?'—':Math.round(n).toLocaleString('es-EC');
+const f2=n=>n==null?'—':n.toLocaleString('es-EC',{minimumFractionDigits:2,maximumFractionDigits:2});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const col=p=>p>=100?'var(--bad)':p>=80?'var(--warn)':'var(--ok)';
+const meter=(t,val,max,txt)=>{if(val==null||!max)return'';const p=val/max*100;return`<div class="meter"><div class="t"><span>${t}</span><b>${txt||Math.round(p)+'%'}</b></div><div class="bar"><i style="width:${Math.min(p,100)}%;background:${col(p)}"></i></div></div>`};
+
+function calc(){const cut={};cortes.forEach(([k])=>cut[k]={d:pd($('d_'+k).value),c:num('c_'+k)});return calcFrom(num('actual'),cut,pd($('primer').value))}
+function calcFrom(A,cut,primerD){
+  const r={A};
+  const since=k=>A!=null&&cut[k].c!=null?A-cut[k].c:null;
+  r.tot=since('inst');r.mInst=meses(cut.inst.d);
+  r.prom=r.tot!=null&&r.mInst>=0.5?r.tot/r.mInst:null;
+  r.promRec=since('rec')!=null&&meses(cut.rec.d)>=0.5?since('rec')/meses(cut.rec.d):null;
+  r.mCop=meses(primerD);
+  r.prev=since('prev');r.kit=since('kit');r.oh=since('oh');r.vis=since('vis');
+  r.recom=num('recom');r.intPrev=num('intPrev');r.vidaKit=num('vidaKit');r.vidaEq=num('vidaEq')!=null?num('vidaEq')*12:null;r.intOH=num('intOH');r.vidaClics=num('vidaClics');
+  r.pm=r.promRec??r.prom;
+  const best=[['overhaul',cut.oh.c],['cambio de kit',cut.kit.c]].filter(x=>x[1]!=null).sort((a,b)=>b[1]-a[1])[0];
+  r.ohk=best?(A!=null?A-best[1]:null):r.tot;r.ohkLbl=best?'desde el último '+best[0]:'desde la instalación (sin overhaul ni kit registrado)';
+  r.uso=r.pm!=null&&r.recom?r.pm/r.recom*100:null;
+  r.edad=r.mCop??r.mInst;
+  return r;
+}
+
+function render(){
+  const r=calc(),tipo=$('tipo').value,cli=$('cliente').value.trim(),mod=$('modelo').value.trim();
+  $('cab').textContent=[cli||'Cliente',[mod,$('serie').value.trim()].filter(Boolean).join(' · ')||'Equipo',tipo].join(' · ');
+  $('kTot').textContent=f0(r.tot);$('kProm').textContent=f0(r.prom);
+  $('kMes').textContent=r.mInst==null?'—':Math.round(r.mInst);
+  $('kMesC').textContent=r.mCop!=null?`${Math.round(r.mCop)} meses en Copiersa`:'en el cliente';
+  if(r.prom!=null&&r.promRec!=null){const d=(r.promRec/r.prom-1)*100;$('kTend').innerHTML=`Reciente: <b>${f0(r.promRec)}</b> (${d>=0?'+':''}${Math.round(d)}%)`}else $('kTend').textContent='';
+  $('meters').innerHTML=
+    meter('Uso frente al volumen recomendado',r.pm,r.recom,r.uso!=null?`${Math.round(r.uso)}% · ${f0(r.pm)} de ${f0(r.recom)}/mes`:'')+
+    meter('Clics desde el último preventivo',r.prev,r.intPrev,r.prev!=null?`${f0(r.prev)} de ${f0(r.intPrev)}`:'')+
+    meter(`Clics ${r.ohkLbl} (mantenimiento grande)`,r.ohk,r.intOH,r.ohk!=null?`${f0(r.ohk)} de ${f0(r.intOH)}`:'')+
+    meter('Edad del equipo (vida útil financiera)',r.edad,r.vidaEq,r.edad!=null&&r.vidaEq?`${(r.edad/12).toFixed(1).replace('.',',')} de ${f0(r.vidaEq/12)} años`:'')+
+    meter('Clics totales del equipo',r.A,r.vidaClics,r.A!=null&&r.vidaClics?`${f0(r.A)} de ${f0(r.vidaClics)}`:'')
+    ||'<p class="note">Llena los cortes y los datos del modelo para ver los medidores.</p>';
+  $('cortes').textContent=[['Desde última visita',r.vis],['Desde último overhaul',r.oh]].filter(x=>x[1]!=null).map(([t,v])=>`${t}: ${f0(v)}`).join(' · ');
+
+  const flags=[];
+  const pPrev=r.prev!=null&&r.intPrev?r.prev/r.intPrev*100:null,pKit=r.kit!=null&&r.vidaKit?r.kit/r.vidaKit*100:null,pEdad=r.edad!=null&&r.vidaEq?r.edad/r.vidaEq*100:null;
+  if(pPrev>=100)flags.push(['Toca mantenimiento preventivo','bad']);else if(pPrev>=80)flags.push(['Preventivo próximo','warn']);
+  if(pKit>=90)flags.push(['Kit al final de su vida','bad']);
+  const pOH=r.ohk!=null&&r.intOH?r.ohk/r.intOH*100:null,pVC=r.A!=null&&r.vidaClics?r.A/r.vidaClics*100:null;
+  if(pOH>=100)flags.push(['Toca mantenimiento grande (overhaul)','bad']);else if(pOH>=80)flags.push(['Overhaul próximo','warn']);
+  if(pVC>=100)flags.push(['Superó los clics de vida útil','bad']);
+  if(r.uso>120)flags.push(['Imprime más de lo que el equipo soporta','bad']);
+  if(r.uso!=null&&r.uso<30)flags.push(['Equipo sobredimensionado','warn']);
+  if(pEdad>=100)flags.push(['Equipo al final de su vida útil','bad']);else if(pEdad>=80)flags.push(['Equipo cerca del final de su vida útil','warn']);
+  if(satis==='Molesto')flags.push(['Cliente molesto con el servicio','bad']);
+  if($('problemas').value.trim())flags.push(['Reporta problemas','warn']);
+  $('chips').innerHTML=flags.map(([t,c])=>`<span class="chip" style="border-color:var(--${c});color:var(--${c})">${esc(t)}</span>`).join('');
+  $('estado').textContent=r.A==null?'Ingresa el contador actual':!flags.length?'Equipo en buen estado':pEdad>=100||r.uso>120||pVC>=100?'Conviene evaluar un cambio de equipo':pOH>=100?'Necesita mantenimiento grande (overhaul)':pPrev>=100||pKit>=90?'Necesita mantenimiento':'Equipo funcionando, con puntos a revisar';
+
+  const saldo=num('saldo')||0,clic=num('clic'),min=num('minimo'),inv=num('inv');
+  $('cc').innerHTML=`<div class="chips">
+    <span class="chip">1 Equipo: ${flags.length?'con puntos a revisar':'bien'}</span>
+    <span class="chip">2 Cliente: ${satis||'sin preguntar'}${saldo>0?' · debe USD '+f2(saldo):' · al día'}</span>
+    <span class="chip">3 $: ${inv&&r.pm?'ver rentabilidad abajo':'faltan datos'}</span></div>
+    ${saldo>0?'<p class="note" style="color:var(--bad)">Cobrar el saldo antes de ofrecer algo nuevo.</p>':''}`;
+
+  const op1=pPrev>=80||pKit>=90||pOH>=80||$('problemas').value.trim()!=='';
+  const op2=pEdad>=80||pVC>=90||r.uso>120||(r.uso!=null&&r.uso<30);
+  const op3=tipo==='Vendido'&&r.pm!=null&&r.pm>=1000;
+  const pv=num('pventa'),pa=num('pant');
+  const pago=pv?`<ul><li>Contado (−10%): USD ${f2(pv*0.9)}</li><li>Tarjeta de cualquier banco, 3 meses sin intereses: USD ${f2(pv/3)} al mes</li><li>Tarjeta Banco Pichincha, 6 meses sin intereses: USD ${f2(pv/6)} al mes</li><li>Crédito directo: USD ${f2(pv*0.5)} + IVA de contado, USD ${f2(pv*0.25)} a 30 días y USD ${f2(pv*0.25)} a 60 días</li></ul>`:'<p class="note">Pon el precio de venta para ver las formas de pago.</p>';
+  $('ops').innerHTML=`
+    <div class="op ${op1?'on':''}"><h3>OP1 · Reparar</h3><div class="note">Partes (pieza o kit/unidad), mano de obra (correctivo, preventivo, overhaul, configuración, asistencia remota), tóner y papel.</div>
+      ${pKit>=90?'<ul><li>Cotizar kit: ya pasó el 90% de su vida.</li></ul>':''}</div>
+    <div class="op ${op2?'on':''}"><h3>OP2 · Actualizar</h3><div class="note">${r.uso>120?'Necesita un equipo más grande.':r.uso!=null&&r.uso<30?'Puede bajar a un equipo más pequeño.':'Según antigüedad y volumen.'}${pa?' Referencia: el anterior se vendió en USD '+f2(pa)+'.':''}</div>${pago}
+      <div class="note">Parte de pago: hasta USD 200 Ricoh grande, USD 80–100 Ricoh pequeño, USD 50 otras marcas. Definir logística y garantía.</div></div>
+    <div class="op ${op3?'on':''}"><h3>OP3 · Outsourcing / renta</h3><div class="note">Mínimo USD 100 + IVA (equipos pequeños 80–70). Clic B/N 0,020 / color 0,10; piso 0,015 / 0,06. Papel +0,01 por clic. El color se cotiza según cobertura.</div>
+      ${r.pm!=null?`<ul><li>Con ${f0(r.pm)} clics al mes a USD 0,020: USD ${f2(Math.max(100,r.pm*0.02))} al mes.</li></ul>`:''}</div>`;
+
+  if((tipo==='Arriendo'||tipo==='ALL IN')&&r.pm!=null&&clic!=null){
+    const ing=Math.max(min||0,r.pm*clic),rec=inv?inv/ing:null;
+    $('rent').innerHTML=`<div class="op ${rec>12?'on':''}"><h3>Rentabilidad del contrato</h3><ul>
+      <li>Ingreso mensual estimado: USD ${f2(ing)} (${f0(r.pm)} clics × ${clic}${min&&ing===min?', se cobra el mínimo':''})</li>
+      ${rec!=null?`<li>Recupera la inversión en <b>${rec.toFixed(1)} meses</b> ${rec<=12?'✓ dentro de 1 año':'✗ pasa de 1 año: subir el mínimo o el clic'}</li>`:'<li>Pon la inversión del equipo para ver en cuánto se recupera.</li>'}
+      ${!min?'<li>No tiene pago mínimo: oportunidad para ponerlo.</li>':''}</ul></div>`;
+  } else $('rent').innerHTML='';
+  save('draft');
+}
+
+function snap(){const o={satis,t:new Date().toLocaleString('es-EC')};fields.forEach(f=>o[f]=$(f).value);return o}
+function load(o){fields.forEach(f=>{if(o[f]!=null)$(f).value=o[f]});if(+$('vidaEq').value>15)$('vidaEq').value=3;if(!$('intOH').value)$('intOH').value=150000;satis=o.satis||'';paintSeg();render()}
+function store(){try{return JSON.parse(localStorage.getItem('ficha_hist')||'[]')}catch(e){return[]}}
+function save(k){try{if(k==='draft')localStorage.setItem('ficha_draft',JSON.stringify(snap()))}catch(e){}}
+function paintSeg(){document.querySelectorAll('#satis button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===satis))}
+function list(){const h=store();$('hlist').innerHTML=h.map((v,i)=>`<li><span>${esc(v.t)} · ${esc(v.cliente||'Sin nombre')} · ${esc(v.modelo||'')}</span><button data-i="${i}">Abrir</button></li>`).join('')}
+
+function resumen(){const r=calc();return [`Visita ${new Date().toLocaleDateString('es-EC')} · ${$('cliente').value}`,`Equipo: ${$('modelo').value} ${$('serie').value} (${$('tipo').value})`,`Contador actual: ${f0(r.A)}`,`Total procesado: ${f0(r.tot)} · Promedio mensual: ${f0(r.prom)}${r.promRec!=null?' (reciente '+f0(r.promRec)+')':''} · Meses de uso: ${r.mInst==null?'—':Math.round(r.mInst)}${r.mCop!=null?' ('+Math.round(r.mCop)+' en Copiersa)':''}`,`Desde último preventivo: ${f0(r.prev)} · Desde último kit: ${f0(r.kit)}`,`Cliente: ${satis||'—'}${$('problemas').value?' · '+$('problemas').value:''}`,`Estado: ${$('estado').textContent}`].join('\n')}
+
+function loadEq(e){['cliente','contacto','modelo','serie','tipo','primer'].forEach(k=>$(k).value=e[k]||'');$('actual').value=e.actual??'';cortes.forEach(([k])=>{const v=e.c[k];$('d_'+k).value=v?v[0]:'';$('c_'+k).value=v?v[1]:''});$('crmNote').textContent=e.nota||'';$('q').value='';buscar();render()}
+$('q').addEventListener('input',e=>{e.stopPropagation();buscar()});
+let DLX=null;try{window.claude&&window.claude.use&&window.claude.use('downloads').then(d=>{if(d)DLX=d}).catch(()=>{})}catch(e){}
+window.fichaSave=(blob,fn)=>{if(DLX)return DLX.save({filename:fn,data:blob});return new Promise((ok,ko)=>{try{const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);ok()}catch(e){ko(e)}})};
+const inClaude=!!(window.claude&&window.claude.use);
+if(inClaude)$('eqImp').hidden=true;
+$('eqExp').onclick=()=>{const blob=new Blob([JSON.stringify({app:'ficha-copiersa',v:1,fecha:new Date().toISOString().slice(0,10),eq:EQ},null,1)],{type:'application/json'});
+ fichaSave(blob,'clientes-ficha-'+new Date().toISOString().slice(0,10)+'.json').then(()=>{$('eqMsg').textContent=EQ.length+' equipos exportados. Pasa el archivo al iPad y ábrelo con Cargar clientes.'}).catch(e=>{$('eqMsg').textContent=e&&e.code==='declined'?'Exportación cancelada.':'No se pudo exportar.'})};
+$('eqImp').onclick=()=>$('eqFile').click();
+$('eqFile').onchange=()=>{const f=$('eqFile').files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result),x=Array.isArray(o)?o:o.eq;
+ if(!Array.isArray(x)||!x.every(e=>e&&typeof e==='object'&&typeof e.cliente==='string'&&typeof e.modelo==='string'))throw 0;
+ EQ=x.map(e=>({cliente:String(e.cliente),contacto:String(e.contacto||''),modelo:String(e.modelo),serie:String(e.serie||''),tipo:String(e.tipo||''),primer:String(e.primer||''),actual:typeof e.actual==='number'?e.actual:null,fActual:e.fActual?String(e.fActual):undefined,c:e.c&&typeof e.c==='object'?e.c:{},nota:String(e.nota||'')}));
+ localStorage.setItem('ficha_eq',JSON.stringify(EQ));$('eqMsg').textContent=EQ.length+' equipos cargados en este iPad.';buscar()}catch(e){$('eqMsg').textContent='Ese archivo no es una lista de clientes de la ficha.'}$('eqFile').value=''};r.readAsText(f)};
+$('res').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b)loadEq(EQ[+b.dataset.i])});
+function estadoDe(r){const pP=r.prev!=null&&r.intPrev?r.prev/r.intPrev*100:0,pO=r.ohk!=null&&r.intOH?r.ohk/r.intOH*100:0,pE=r.edad!=null&&r.vidaEq?r.edad/r.vidaEq*100:0;return r.A==null?['Sin contador','warn']:pE>=100?['Evaluar cambio de equipo','bad']:pO>=100?['Toca overhaul','bad']:pP>=100?['Toca preventivo','bad']:pP>=80||pO>=80?['Mantenimiento próximo','warn']:['Bien','ok']}
+const pc=(v,m)=>v!=null&&m?Math.round(v/m*100)+'%':'—';
+function resumenCli(){const cli=$('cliente').value.trim();const lst=EQ.filter(e=>e.cliente===cli);$('rCli').textContent=cli||'Elige primero un equipo del cliente';
+ $('rBody').innerHTML=lst.map(e=>{const r=calcFrom(e.actual??null,cutOf(e),pd(e.primer));const[st,c]=estadoDe(r);return`<tr data-i="${EQ.indexOf(e)}"><td><b>${esc(e.modelo)}</b><br><span class="note">${esc(e.serie)}</span></td><td>${f0(r.A)}</td><td>${f0(r.tot)}</td><td>${f0(r.pm)}</td><td>${r.mInst==null?'—':Math.round(r.mInst)}</td><td>${pc(r.prev,r.intPrev)}</td><td>${pc(r.ohk,r.intOH)}</td><td>${r.edad==null?'—':(r.edad/12).toFixed(1).replace('.',',')}</td><td style="color:var(--${c});font-weight:700">${st}</td></tr>`}).join('')||'<tr><td colspan="9">No hay equipos cargados de este cliente.</td></tr>';view('r')}
+$('bRes').onclick=resumenCli;
+$('rBody').addEventListener('click',e=>{const t=e.target.closest('tr[data-i]');if(t){loadEq(EQ[+t.dataset.i]);view('v')}});
+$('rBack').onclick=()=>view('v');
+document.querySelector('main').addEventListener('input',render);
+document.querySelector('main').addEventListener('change',render);
+$('satis').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;satis=b.dataset.v;paintSeg();render()});
+const view=m=>{document.body.classList.toggle('res',m==='r');document.body.classList.toggle('cli',m==='c');document.body.classList.toggle('pro',m==='p');document.body.classList.toggle('pf',m==='f');$('vPdf').setAttribute('aria-pressed',m==='f');if(m==='f'&&window.pfOpen)window.pfOpen();$('vCli').setAttribute('aria-pressed',m==='c');$('vVen').setAttribute('aria-pressed',m==='v');$('vPro').setAttribute('aria-pressed',m==='p');if(m==='p')prop()};
+$('vCli').onclick=()=>view('c');$('vPdf').onclick=()=>view('f');$('vVen').onclick=()=>view('v');$('vPro').onclick=()=>view('p');
+const TAR=[['min','Pago mínimo mensual (USD, + IVA)',100,0],['bn','Clic blanco y negro (USD)',0.02,3],['co','Clic color (USD)',0.10,3],['pa','Papel incluido, por clic (USD)',0.01,3]];
+$('tar').innerHTML=TAR.map(([k,l,v])=>`<span>${l}</span><span class="v"><s id="s_${k}" hidden>${v}</s><input id="t_${k}" type="number" step="any" inputmode="decimal" value="${v}" aria-label="${l}"></span>`).join('');
+let elegida=0;
+function prop(){
+  const r=calc();$('pCli').textContent=$('cliente').value.trim()||'Cliente';
+  $('pEq').innerHTML=esc([$('modelo').value,$('serie').value].filter(Boolean).join(' · ')||'Equipo')+'<br>'+new Date().toLocaleDateString('es-EC');
+  $('pEst').textContent=r.A==null?'':`Su equipo ha procesado ${f0(r.tot)} páginas en ${r.mInst==null?'—':Math.round(r.mInst)} meses, un promedio de ${f0(r.pm)} al mes. Estado: ${$('estado').textContent.toLowerCase()}.`;
+  TAR.forEach(([k,,v])=>{const i=$('t_'+k),ch=parseFloat(i.value)!==v;i.classList.toggle('ch',ch);$('s_'+k).hidden=!ch});
+  const g=k=>parseFloat($('t_'+k).value)||0;
+  $('pEstR').textContent=r.pm!=null?`Con su promedio de ${f0(r.pm)} páginas al mes: USD ${f2(Math.max(g('min'),r.pm*g('bn')))} + IVA al mes (sin papel).`:'';
+  document.querySelectorAll('.opt').forEach(o=>o.classList.toggle('sel',+o.dataset.o===elegida));
+}
+$('prop').addEventListener('input',prop);
+$('prop').addEventListener('click',e=>{const b=e.target.closest('.pick');if(!b)return;const o=+b.closest('.opt').dataset.o;elegida=elegida===o?0:o;prop()});
+$('pCopy').onclick=async()=>{const g=k=>$('t_'+k).value;const t=[`Propuesta Copiersa · ${$('pCli').textContent} · ${new Date().toLocaleDateString('es-EC')}`,$('pEst').textContent,`1. Reparación (simple o completa)`,`2. Actualizar el equipo`,`3. Outsourcing: mínimo USD ${g('min')} + IVA, clic B/N ${g('bn')}, color ${g('co')}, papel +${g('pa')}. Incluye: ${$('pInc').value}`,elegida?`Opción elegida: ${elegida}`:'',$('pObs').value?`Observaciones: ${$('pObs').value}`:''].filter(Boolean).join('\n');try{await navigator.clipboard.writeText(t);$('pMsg').textContent='Propuesta copiada.'}catch(e){$('pMsg').textContent='No se pudo copiar en este navegador.'}};
+$('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(resumen());$('msg').textContent='Resumen copiado. Pégalo en el CRM o en WhatsApp.'}catch(e){$('msg').textContent='No se pudo copiar en este navegador.'}};
+$('bSave').onclick=()=>{try{const h=store();h.unshift(snap());localStorage.setItem('ficha_hist',JSON.stringify(h.slice(0,50)));list();$('msg').textContent='Visita guardada en este iPad.'}catch(e){$('msg').textContent='Este navegador no permite guardar.'}};
+$('bNew').onclick=()=>{fields.forEach(f=>{const el=$(f);el.value=el.defaultValue||''});$('intPrev').value=15000;$('vidaEq').value=3;$('intOH').value=150000;$('clic').value=0.02;$('minimo').value=100;$('saldo').value=0;satis='';paintSeg();render();$('msg').textContent='Ficha en blanco.'};
+$('hlist').onclick=e=>{const b=e.target.closest('button');if(b)load(store()[+b.dataset.i])};
+try{const d=JSON.parse(localStorage.getItem('ficha_draft')||'null');if(d)load(d);else render()}catch(e){render()}
+list();
+window.ficha={$,calc,esc,f0,f2,pd,elegida:()=>elegida};
+}
+</script>
+<footer class="cfoot"><div><b>COPIERSA S.A.</b> · RUC 1792413109001<br>Matriz: Av. 6 de Diciembre N57-103 y Fray Leonardo Murialdo, Quito<br>Tel. (02) 2275811 · 3280434 · 3441628 · administracion@copiersa.com<br>Su asesor: <b>Daniel Salas</b>, Gerente Comercial · 096 209 2356</div><img class="flogo" src="logo-ricoh.jpg" alt="Ricoh"></footer>
+<link rel="stylesheet" href="pf.css">
+<link rel="stylesheet" href="brand.css">
+<script src="pf.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</body>
+</html>

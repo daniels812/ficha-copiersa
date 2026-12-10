@@ -1,0 +1,24 @@
+/* Identidad Copiersa en toda la ficha: azul marino #2b2358 y rojo #cc1018 del logo, logo sobre placa blanca */
+:root{--nav:#2b2358;--red:#cc1018;--acc:light-dark(#2b2358,#7a71d8);--bg:light-dark(#eef0f5,#131318)}
+header{background:var(--card);border-bottom:4px solid var(--nav);box-shadow:0 3px 0 var(--red)}
+.hb{display:flex;flex-wrap:wrap;align-items:center;gap:14px}
+.hlogo,.plogo,.flogo{display:block;background:#fff;border-radius:8px;padding:6px 10px;height:48px;width:auto;max-width:100%}
+.plogo{height:56px;margin-bottom:8px}
+.flogo{height:40px;flex:none}
+header h1{color:light-dark(var(--nav),var(--ink))}
+.ct{display:none}body.cli .vt{display:none}body.cli .ct{display:inline}
+.tabs button[aria-pressed=true]{background:var(--nav);color:#fff}
+.card h2{color:light-dark(var(--nav),#c9c5f2)}
+.kpi .n,.estado{color:light-dark(var(--nav),var(--ink))}
+.acts .p,.seg button[aria-pressed=true]{background:var(--nav);border-color:var(--nav);color:#fff}
+.opt .num{background:var(--nav);color:#fff}
+.opt.sel{border-color:var(--red);box-shadow:0 0 0 2px var(--red)}
+.opt.sel .num,.opt.sel .pick{background:var(--red);border-color:var(--red);color:#fff}
+.pcab{border-bottom-color:var(--nav);box-shadow:0 3px 0 var(--red)}
+.pcab h2{color:light-dark(var(--nav),var(--ink))}
+#resu th{background:var(--nav);color:#fff}
+body.cli .card:has(#bCopy){display:none}
+.cfoot{display:none;max-width:1300px;margin:8px auto 24px;padding:14px max(4vw,16px);gap:16px;align-items:center;justify-content:space-between;border-top:3px solid var(--nav);font-size:13px;color:var(--mut);line-height:1.5}
+.cfoot b{color:light-dark(var(--nav),var(--ink))}
+body.cli .cfoot,body.pro .cfoot{display:flex}
+@media(max-width:600px){.cfoot{flex-direction:column;align-items:flex-start}}
