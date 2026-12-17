@@ -95,6 +95,7 @@ body.cli .int{display:none}
 
   <div class="card">
     <h2>3. Datos del modelo</h2>
+    <div class="note" id="modNote"></div>
     <div class="row">
       <div><label for="recom">Volumen mensual recomendado</label><input id="recom" type="number" inputmode="numeric" placeholder="ej. 8000"></div>
       <div><label for="intPrev">Preventivo cada (clics)</label><input id="intPrev" type="number" inputmode="numeric" value="15000"></div>
@@ -239,6 +240,7 @@ body.res main,body.res #prop{display:none}body.res #resu{display:block}
   <div class="scroll"><table class="stack"><thead><tr><th>Equipo</th><th>Contador</th><th>Total procesado</th><th>Prom. mensual</th><th>Meses en cliente</th><th>Preventivo</th><th>Overhaul / kit</th><th>Edad (años)</th><th>Estado</th></tr></thead><tbody id="rBody"></tbody></table></div>
   <p class="note">Toca un equipo para abrir su ficha. Los porcentajes usan los intervalos de la sección 3 de la ficha. El contador es el último del CRM.</p>
 </section>
+<script src="modelos.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -345,11 +347,19 @@ function render(){
 
 const isColor=m=>/\(color\)|^\s*(IMC|MPC|SPC|IM\s?C|MP\s?C)/i.test(m||'');
 function colorUI(){const co=$('color').value==='co';$('aBn').parentNode.hidden=!co;$('aCo').parentNode.hidden=!co;$('lAct').textContent=co?'Total (B/N + color)':'Contador actual';$('actual').readOnly=co&&($('aBn').value!==''||$('aCo').value!=='')}
+const MODF=[['recom','volumen recomendado','/mes'],['intPrev','preventivo cada',' clics'],['vidaKit','duración del kit',' clics'],['intOH','overhaul cada',' clics'],['vidaEq','vida útil',' años'],['vidaClics','vida útil',' clics']];
+const modKey=m=>(m||'').toUpperCase().replace(/\(.*?\)/g,'').replace(/[^A-Z0-9]/g,'');
+let modSet={};
+function aplicaModelo(){const k=modKey($('modelo').value),d=(window.MODELOS||{})[k];Object.entries(modSet).forEach(([f,v])=>{if($(f).value==String(v))$(f).value=$(f).defaultValue||''});modSet={};
+ if(!k){$('modNote').textContent='';return}
+ if(!d){$('modNote').textContent='Este modelo aún no tiene datos cargados: llénalos a mano.';return}
+ const ok=[],pen=[];MODF.forEach(([f,l,u])=>{if(d[f]!=null){$(f).value=d[f];modSet[f]=d[f];ok.push(l+' '+f0(d[f])+u)}else pen.push(l)});
+ $('modNote').textContent=`Datos de la ${k}: `+(ok.length?ok.join(', ')+'.':'sin datos aún.')+(pen.length?' Pendientes: '+[...new Set(pen)].join(', ')+'.':'')}
 const stamp=()=>{$('fAct').value=iso(today())};
 function sumAct(){if($('color').value!=='co')return;const b=$('aBn').value,c=$('aCo').value;if(b!==''||c!=='')$('actual').value=(+b||0)+(+c||0);colorUI()}
 function splitTxt(){const b=$('aBn').value,c=$('aCo').value;return $('color').value==='co'&&(b!==''||c!=='')?` (B/N ${f0(+b||0)} · color ${f0(+c||0)})`:''}
 function snap(){const o={satis,t:new Date().toLocaleString('es-EC')};fields.forEach(f=>o[f]=$(f).value);return o}
-function load(o){fields.forEach(f=>{if(o[f]!=null)$(f).value=o[f]});if(!o.fAct)$('fAct').value=iso(today());if(!o.color)$('color').value=isColor(o.modelo)?'co':'bn';colorUI();if(+$('vidaEq').value>15)$('vidaEq').value=3;if(!$('intOH').value)$('intOH').value=150000;satis=o.satis||'';paintSeg();render()}
+function load(o){fields.forEach(f=>{if(o[f]!=null)$(f).value=o[f]});{const k=modKey($('modelo').value),d=(window.MODELOS||{})[k];$('modNote').textContent=k?(d?'Datos de la '+k+' cargados en la lista de modelos.':'Este modelo aún no tiene datos cargados: llénalos a mano.'):''}if(!o.fAct)$('fAct').value=iso(today());if(!o.color)$('color').value=isColor(o.modelo)?'co':'bn';colorUI();if(+$('vidaEq').value>15)$('vidaEq').value=3;if(!$('intOH').value)$('intOH').value=150000;satis=o.satis||'';paintSeg();render()}
 function store(){try{return JSON.parse(localStorage.getItem('ficha_hist')||'[]')}catch(e){return[]}}
 function save(k){try{if(k==='draft')localStorage.setItem('ficha_draft',JSON.stringify(snap()))}catch(e){}}
 function paintSeg(){document.querySelectorAll('#satis button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===satis))}
@@ -357,7 +367,7 @@ function list(){const h=store();$('hlist').innerHTML=h.map((v,i)=>`<li><span>${e
 
 function resumen(){const r=calc();return [`Visita ${new Date().toLocaleDateString('es-EC')} · ${$('cliente').value}`,`Equipo: ${$('modelo').value} ${$('serie').value} (${$('tipo').value})`,`Contador actual: ${f0(r.A)}${splitTxt()}${$('fAct').value?' al '+pd($('fAct').value).toLocaleDateString('es-EC'):''}`,`Total procesado: ${f0(r.tot)} · Promedio mensual: ${f0(r.prom)}${r.promRec!=null?' (reciente '+f0(r.promRec)+')':''} · Meses de uso: ${r.mInst==null?'—':Math.round(r.mInst)}${r.mCop!=null?' ('+Math.round(r.mCop)+' en Copiersa)':''}`,`Desde último preventivo: ${f0(r.prev)} · Desde último kit: ${f0(r.kit)}`,`Cliente: ${satis||'—'}${$('problemas').value?' · '+$('problemas').value:''}`,`Estado: ${$('estado').textContent}`].join('\n')}
 
-function loadEq(e){['cliente','contacto','modelo','serie','tipo','primer'].forEach(k=>$(k).value=e[k]||'');$('actual').value=e.actual??'';$('fAct').value=e.actual!=null&&e.fActual?e.fActual:iso(today());$('color').value=isColor(e.modelo)?'co':'bn';$('aBn').value=e.bn??'';$('aCo').value=e.co??'';sumAct();colorUI();cortes.forEach(([k])=>{const v=e.c[k];$('d_'+k).value=v?v[0]:'';$('c_'+k).value=v?v[1]:''});$('crmNote').textContent=e.nota||'';$('q').value='';buscar();render()}
+function loadEq(e){['cliente','contacto','modelo','serie','tipo','primer'].forEach(k=>$(k).value=e[k]||'');$('actual').value=e.actual??'';$('fAct').value=e.actual!=null&&e.fActual?e.fActual:iso(today());$('color').value=isColor(e.modelo)?'co':'bn';$('aBn').value=e.bn??'';$('aCo').value=e.co??'';sumAct();colorUI();cortes.forEach(([k])=>{const v=e.c[k];$('d_'+k).value=v?v[0]:'';$('c_'+k).value=v?v[1]:''});$('crmNote').textContent=e.nota||'';aplicaModelo();$('q').value='';buscar();render()}
 $('q').addEventListener('input',e=>{e.stopPropagation();buscar()});
 let DLX=null;try{window.claude&&window.claude.use&&window.claude.use('downloads').then(d=>{if(d)DLX=d}).catch(()=>{})}catch(e){}
 window.fichaSave=(blob,fn)=>{if(DLX)return DLX.save({filename:fn,data:blob});return new Promise((ok,ko)=>{try{const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);ok()}catch(e){ko(e)}})};
@@ -380,7 +390,7 @@ $('rBody').addEventListener('click',e=>{const t=e.target.closest('tr[data-i]');i
 $('rBack').onclick=()=>view('v');
 $('aBn').addEventListener('input',()=>{stamp();sumAct()});$('aCo').addEventListener('input',()=>{stamp();sumAct()});$('actual').addEventListener('input',stamp);
 $('color').addEventListener('change',()=>{if($('color').value!=='co'){$('aBn').value='';$('aCo').value=''}colorUI();render()});
-$('modelo').addEventListener('input',()=>{if($('aBn').value===''&&$('aCo').value===''){$('color').value=isColor($('modelo').value)?'co':'bn';colorUI()}});
+$('modelo').addEventListener('input',()=>{aplicaModelo();if($('aBn').value===''&&$('aCo').value===''){$('color').value=isColor($('modelo').value)?'co':'bn';colorUI()}});
 document.querySelector('main').addEventListener('input',render);
 document.querySelector('main').addEventListener('change',render);
 $('satis').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;satis=b.dataset.v;paintSeg();render()});
