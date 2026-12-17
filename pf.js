@@ -122,7 +122,7 @@ function pfData(){
   const g=id=>parseFloat(gv(id)),mn=g('rMin'),bn=g('rBn'),co=g('rCo'),pa=g('rPa'),vol=g('rVol'),es=g('rEsc');
   const ren=[['Pago mínimo mensual',isNaN(mn)?'':`USD ${f2(mn)} + IVA`],['Clic blanco y negro',isNaN(bn)?'':`USD ${fc(bn)}`],['Clic color',isNaN(co)?'':`USD ${fc(co)}`],['Papel incluido, por clic',isNaN(pa)||!pa?'':`+USD ${fc(pa)}`],['Escaneo',isNaN(es)?'':`Sin costo hasta igualar los clics impresos del mes; el excedente, USD ${fc(es)} c/u`],['Plazo del contrato',gv('rPlazo')?gv('rPlazo')+' meses':'']].filter(x=>x[1]);
   const mes=vol&&!isNaN(bn)?Math.max(isNaN(mn)?0:mn,vol*bn):null;
-  const est=mes!=null?`Con ${f0(vol)} páginas B/N al mes: USD ${f2(mes)} + IVA al mes${isNaN(es)?'':`, con hasta ${f0(vol)} escaneos sin costo`}.${pa?` Con papel incluido suma USD ${f2(vol*pa)} + IVA.`:''}`:'';
+  const est='';// el volumen estimado no va en la proforma: repetía el mínimo y las observaciones
   const PG={c:`Contado${dp?`, con ${dp}% de descuento`:''}.`,t3:`Tarjeta de crédito de cualquier banco, 3 meses sin intereses: 3 cuotas de USD ${f2(tot/3)}.`,t6:`Tarjeta Banco Pichincha, 6 meses sin intereses: 6 cuotas de USD ${f2(tot/6)}.`,ct6:`Contado, o tarjeta Banco Pichincha a 6 meses sin intereses: 6 cuotas de USD ${f2(tot/6)}.`,cd:`Crédito directo: USD ${f2(tot*.5)} a la aprobación, USD ${f2(tot*.25)} a 30 días y USD ${f2(tot*.25)} a 60 días.`,o:'Según lo acordado (ver observaciones).'};
   const fmt=d=>d?d.toLocaleDateString('es-EC'):'';
   return {t,tipoT:TIPO[t],num:gv('fNum'),fecha:fmt(fe),hasta:fe&&vd?fmt(new Date(fe.getTime()+vd*864e5)):'',
@@ -145,7 +145,7 @@ function pfPaint(){
      <div class="tot"><div><span>Subtotal</span><b>USD ${f2(P.sub)}</b></div>${P.desc?`<div><span>Descuento por contado (${P.dp}%)</span><b>−${f2(P.desc)}</b></div>`:''}${P.ppv?`<div><span>Parte de pago</span><b>−${f2(P.ppv)}</b></div>`:''}<div><span>IVA ${P.iva}%</span><b>${f2(P.iv)}</b></div><div class="g"><span>Total</span><span>USD ${f2(P.tot)}</span></div></div>`;
   $('paper').innerHTML=`<div class="ph"><div><div class="brand"><img src="logo-copiersa.jpg" alt="Copiersa"></div><div class="emp"><b>${CPS.raz}</b> · RUC ${CPS.ruc}<br>${CPS.mat}<br>${CPS.tel} · ${CPS.mail}${P.emp?'<br>'+esc(P.emp):''}</div></div><div class="pn"><span class="k">PROFORMA</span>N.º<b>${esc(P.num||'—')}</b>${esc(P.fecha)}${P.hasta?`<br>Válida hasta ${esc(P.hasta)}`:''}</div></div>
     <div class="cn">${esc(P.cli||'Cliente')}</div><div class="cl">${row('RUC',P.ruc)}${row('Contacto',P.con)}${row('Correo',P.mail)}${row('Teléfono',P.tel)}${row('Dirección',P.dir)}</div>
-    <h4 style="font-size:15px">${esc(P.tipoT)}</h4>${P.eq?`<p style="color:#555">${P.eqL}: ${esc(P.eq)}</p>`:''}${det}
+    <h3 style="font-size:26px;text-align:center;text-transform:uppercase;letter-spacing:.04em;margin:14px 0 10px">${esc(P.tipoT)}</h3>${P.eq?`<p style="color:#555">${P.eqL}: ${esc(P.eq)}</p>`:''}${det}
     ${P.ppv?h('Equipo recibido como parte de pago',P.pp+' · valor reconocido USD '+f2(P.ppv)):''}${h('Forma de pago',P.pago)}${h('Garantía',P.gar)}${h('Entrega / instalación',P.ent)}${h('Observaciones',P.obs)}
     <div class="ft"><b>${esc(P.aNom)}</b><br>${esc([P.aCar,CPS.raz].filter(Boolean).join(' · '))}<br>${esc([P.aTel&&'Tel. '+P.aTel,P.aMail].filter(Boolean).join(' · '))}</div>
     <div class="fb"><div>${CPS.mat}<br>${CPS.bod}<br>${CPS.tel} · ${CPS.mail}</div><img src="logo-ricoh.jpg" alt="Ricoh"></div>`;
@@ -201,7 +201,7 @@ function pfPdf(){
   y+=4;d.setDrawColor(...NAVY);d.setLineWidth(.8);d.line(L,y,R,y);d.setDrawColor(...RED);d.setLineWidth(.4);d.line(L,y+1.1,R,y+1.1);y+=9;
   B(1,12,NAVY);para(P.cli||'Cliente',5.5);B(0,9.5,60);
   [['RUC',P.ruc],['Contacto',P.con],['Correo',P.mail],['Teléfono',P.tel],['Dirección',P.dir]].filter(x=>x[1]).forEach(x=>para(x[0]+': '+x[1]));
-  y+=3;chk(10);B(1,11,NAVY);T(P.tipoT,L);y+=5;
+  y+=5;chk(14);B(1,16,NAVY);T(P.tipoT.toUpperCase(),(L+R)/2,{align:'center'});y+=8;
   if(P.eq){B(0,9.5,60);para(P.eqL+': '+P.eq)}
   y+=2;
   if(P.t==='3'){

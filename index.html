@@ -41,7 +41,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .seg button[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
 .note{font-size:13px;color:var(--mut)}
 .int{border-left:4px solid var(--acc)}
-body.cli .int{display:none}
+body.cli .int,body.cli .ven,body.cli .vac{display:none}
 </style>
 <header>
   <div class="hb"><img class="hlogo" src="logo-copiersa.jpg" alt="Copiersa"><h1><span class="vt">Ficha de visita</span><span class="ct">Informe de su equipo</span></h1></div>
@@ -61,12 +61,12 @@ body.cli .int{display:none}
       <div><label for="cliente">Cliente</label><input id="cliente" placeholder="Razón social"></div>
       <div><label for="contacto">Contacto</label><input id="contacto"></div>
     </div>
-    <label>¿Cómo está con el servicio?</label>
+    <div class="ven"><label>¿Cómo está con el servicio? (solo vendedor)</label>
     <div class="seg" id="satis">
       <button data-v="Contento">Contento</button><button data-v="Neutral">Neutral</button><button data-v="Molesto">Molesto</button>
     </div>
     <label for="problemas">Problemas que comenta</label>
-    <textarea id="problemas" rows="2" placeholder="Atascos, manchas, lentitud, escaneo…"></textarea>
+    <textarea id="problemas" rows="2" placeholder="Atascos, manchas, lentitud, escaneo…"></textarea></div>
   </div>
 
   <div class="card">
@@ -82,9 +82,9 @@ body.cli .int{display:none}
       <div><label for="serie">Serie</label><input id="serie"></div>
       <div><label for="tipo">Situación</label><select id="tipo"><option>Vendido</option><option>Arriendo</option><option>ALL IN</option><option>Mantenimiento</option><option>Demo</option></select></div>
       <div><label for="color">Tipo de equipo</label><select id="color"><option value="bn">Blanco y negro</option><option value="co">Color</option></select></div>
-      <div hidden><label for="aBn">Contador B/N</label><input id="aBn" type="number" inputmode="numeric" placeholder="Foto del contador"></div>
-      <div hidden><label for="aCo">Contador color</label><input id="aCo" type="number" inputmode="numeric" placeholder="Foto del contador"></div>
-      <div><label for="actual" id="lAct">Contador actual</label><input id="actual" type="number" inputmode="numeric" placeholder="Foto del contador"></div>
+      <div hidden><label for="aBn">Contador B/N</label><input id="aBn" type="number" inputmode="numeric" placeholder="Contador"></div>
+      <div hidden><label for="aCo">Contador color</label><input id="aCo" type="number" inputmode="numeric" placeholder="Contador"></div>
+      <div><label for="actual" id="lAct">Contador actual</label><input id="actual" type="number" inputmode="numeric" placeholder="Contador"></div>
       <div><label for="fAct">Fecha del contador</label><input id="fAct" type="date"></div>
     </div>
     <label>Cortes (fecha y contador de cada uno, del CRM)</label>
@@ -93,8 +93,8 @@ body.cli .int{display:none}
     <input id="primer" type="date">
   </div>
 
-  <div class="card">
-    <h2>3. Datos del modelo</h2>
+  <div class="card ven">
+    <h2>3. Datos del modelo (solo vendedor)</h2>
     <div class="note" id="modNote"></div>
     <div class="row">
       <div><label for="recom">Volumen mensual recomendado</label><input id="recom" type="number" inputmode="numeric" placeholder="ej. 8000"></div>
@@ -284,6 +284,13 @@ function calcFrom(A,cut,primerD,ref){
   return r;
 }
 
+function cliVac(){const V=(el,on)=>el&&el.classList.toggle('vac',!!on),E=k=>!$('d_'+k).value&&!$('c_'+k).value;
+  document.querySelectorAll('main .row>div').forEach(d=>{const f=d.querySelector('input,select,textarea');if(f)V(d,d.hidden||f.value==='')});
+  cortes.forEach(([k])=>{const e=E(k);[$('d_'+k).previousElementSibling,$('d_'+k),$('c_'+k)].forEach(x=>V(x,e))});
+  const hc=cortes.every(([k])=>E(k));V($('hist'),hc);V($('hist').previousElementSibling,hc);
+  V($('primer'),!$('primer').value);V(document.querySelector('label[for=primer]'),!$('primer').value);
+  document.querySelectorAll('.kpi').forEach(k=>V(k,k.querySelector('.n').textContent==='—'));
+  V($('meters').closest('.card'),$('meters').querySelector('p.note')&&!$('cortes').textContent)}
 function render(){
   const r=calc(),tipo=$('tipo').value,cli=$('cliente').value.trim(),mod=$('modelo').value.trim();
   $('cab').textContent=[cli||'Cliente',[mod,$('serie').value.trim()].filter(Boolean).join(' · ')||'Equipo',tipo].join(' · ');
@@ -297,8 +304,9 @@ function render(){
     meter(`Clics ${r.ohkLbl} (mantenimiento grande)`,r.ohk,r.intOH,r.ohk!=null?`${f0(r.ohk)} de ${f0(r.intOH)}`:'')+
     meter('Edad del equipo (vida útil financiera)',r.edad,r.vidaEq,r.edad!=null&&r.vidaEq?`${(r.edad/12).toFixed(1).replace('.',',')} de ${f0(r.vidaEq/12)} años`:'')+
     meter('Clics totales del equipo',r.A,r.vidaClics,r.A!=null&&r.vidaClics?`${f0(r.A)} de ${f0(r.vidaClics)}`:'')
-    ||'<p class="note">Llena los cortes y los datos del modelo para ver los medidores.</p>';
+    ||'<p class="note ven">Llena los cortes y los datos del modelo para ver los medidores.</p>';
   $('cortes').textContent=[['Desde última visita',r.vis],['Desde último overhaul',r.oh]].filter(x=>x[1]!=null).map(([t,v])=>`${t}: ${f0(v)}`).join(' · ');
+  cliVac();
 
   const flags=[];
   const pPrev=r.prev!=null&&r.intPrev?r.prev/r.intPrev*100:null,pKit=r.kit!=null&&r.vidaKit?r.kit/r.vidaKit*100:null,pEdad=r.edad!=null&&r.vidaEq?r.edad/r.vidaEq*100:null;
