@@ -102,7 +102,7 @@ const pfNum=()=>{const y=new Date().getFullYear(),re=new RegExp('^PFI-'+y+'-(\\d
 (function(){const R={'P261217-MAT1':'PF-2026-0001','P261217-MAT2':'PF-2026-0002','P261217-MAT3':'PF-2026-0003','P261217-MAT4':'PF-2026-0004','P261217-SAL1':'PF-2026-0005'};
   try{const h=JSON.parse(localStorage.getItem('pf_hist')||'[]');let ch=0;h.forEach(v=>{const nn=R[v.fNum];if(!nn)return;ch=1;
     if(/MAT[123]$/.test(v.fNum)&&v.fPago==='c')v.fPago='ct6';v.fObs=String(v.fObs||'').replace(/\s*Forma de pago:[^]*$/,'').trim();v.fNum=nn});
-   if(ch)localStorage.setItem('pf_hist',JSON.stringify(h))}catch(e){}})();
+   h.forEach(v=>{if(v.fNum==='PF-2026-0002'&&/no entran en esta reparación/.test(v.fObs||'')){v.fObs='Reparación total con overhaul: cubre las tarjetas electrónicas, la unidad de fusión, la unidad de imagen y el mantenimiento completo del equipo.';ch=1}});if(ch)localStorage.setItem('pf_hist',JSON.stringify(h))}catch(e){}})();
 let pfEq='';
 const eqTxt=()=>pfEq||[gv('modelo'),gv('serie')&&'serie '+gv('serie')].filter(Boolean).join(', ');
 const fc=n=>n.toLocaleString('es-EC',{minimumFractionDigits:2,maximumFractionDigits:3});
