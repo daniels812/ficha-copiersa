@@ -9,6 +9,7 @@ sec.innerHTML=`<div>
    <div><label for="fNum">N.º de proforma</label><input id="fNum"></div>
    <div><label for="fFec">Fecha</label><input id="fFec" type="date"></div>
    <div><label for="fTipo">Tipo</label><select id="fTipo"><option value="1">Reparación (OP1)</option><option value="2">Venta / actualización (OP2)</option><option value="3">Renta / outsourcing (OP3)</option></select></div>
+   <div id="fRepW"><label for="fRep">Tipo de reparación</label><select id="fRep"><option value="p">Reparación parcial</option><option value="t">Reparación total</option><option value="m">Mantenimiento y suministros</option></select></div>
    <div><label for="fVal">Validez (días)</label><input id="fVal" type="number" inputmode="numeric" value="15"></div>
   </div>
  </div>
@@ -89,7 +90,7 @@ sec.innerHTML=`<div>
 </div>`;
 $('resu').after(sec);
 
-const PF_F=['fNum','fFec','fTipo','fVal','fCli','fRuc','fCon','fMail','fTel','fDir','rMin','rBn','rCo','rPa','rVol','rPlazo','rEsc','rInc','ppTip','ppVal','ppMod','ppSer','ppCon','ppEst','fPago','fDesc','fIva','fEnt','fGar','fObs','aNom','aCar','aTel','aMail','aEmp'];
+const PF_F=['fNum','fFec','fTipo','fRep','fVal','fCli','fRuc','fCon','fMail','fTel','fDir','rMin','rBn','rCo','rPa','rVol','rPlazo','rEsc','rInc','ppTip','ppVal','ppMod','ppSer','ppCon','ppEst','fPago','fDesc','fIva','fEnt','fGar','fObs','aNom','aCar','aTel','aMail','aEmp'];
 const KEEP=['aNom','aCar','aTel','aMail','aEmp','fIva','fVal'];
 let pfIt=[],DL=null;
 const gv=id=>$(id).value.trim();
@@ -125,15 +126,16 @@ function pfData(){
   const est='';// el volumen estimado no va en la proforma: repetía el mínimo y las observaciones
   const PG={c:`Contado${dp?`, con ${dp}% de descuento`:''}.`,t3:`Tarjeta de crédito de cualquier banco, 3 meses sin intereses: 3 cuotas de USD ${f2(tot/3)}.`,t6:`Tarjeta Banco Pichincha, 6 meses sin intereses: 6 cuotas de USD ${f2(tot/6)}.`,ct6:`Contado, o tarjeta Banco Pichincha a 6 meses sin intereses: 6 cuotas de USD ${f2(tot/6)}.`,cd:`Crédito directo: USD ${f2(tot*.5)} a la aprobación, USD ${f2(tot*.25)} a 30 días y USD ${f2(tot*.25)} a 60 días.`,o:'Según lo acordado (ver observaciones).'};
   const fmt=d=>d?d.toLocaleDateString('es-EC'):'';
-  return {t,tipoT:TIPO[t],num:gv('fNum'),fecha:fmt(fe),hasta:fe&&vd?fmt(new Date(fe.getTime()+vd*864e5)):'',
+  const REPT={p:'Reparación parcial',t:'Reparación total',m:'Mantenimiento y suministros'};
+  return {t,tipoT:t==='1'?REPT[$('fRep').value]||TIPO[t]:TIPO[t],num:gv('fNum'),fecha:fmt(fe),hasta:fe&&vd?fmt(new Date(fe.getTime()+vd*864e5)):'',
     cli:gv('fCli'),ruc:gv('fRuc'),con:gv('fCon'),mail:gv('fMail'),tel:gv('fTel'),dir:gv('fDir'),
-    eq:eqTxt(),eqL:t==='2'?'Equipo actual':'Equipo',its,sub,dp,desc,ppv,pp:t==='2'&&ppv?[gv('ppMod'),gv('ppSer')&&'serie '+gv('ppSer'),gv('ppCon')&&'contador '+f0(parseFloat(gv('ppCon'))),gv('ppEst')].filter(Boolean).join(' · ')||'Equipo usado del cliente':'',iva,iv,tot,ren,est,inc:gv('rInc'),
-    pago:t==='3'?'':PG[ps],gar:gv('fGar'),ent:gv('fEnt'),obs:gv('fObs'),
+    eq:eqTxt(),eqL:t==='2'?'Equipo actual':'Equipo',its,sub,dp,desc,ppv,base,pp:t==='2'&&ppv?[gv('ppMod'),gv('ppSer')&&'serie '+gv('ppSer'),gv('ppCon')&&'contador '+f0(parseFloat(gv('ppCon'))),gv('ppEst')].filter(Boolean).join(' · ')||'Equipo usado del cliente':'',iva,iv,tot,ren,est,inc:gv('rInc'),
+    pago:t==='3'?'':PG[ps],gar:gv('fGar'),ent:gv('fEnt'),obs:t==='3'||ps==='o'?gv('fObs'):gv('fObs').replace(/\s*Forma de pago:[^\n]*$/i,'').trim(),
     aNom:gv('aNom'),aCar:gv('aCar'),aTel:gv('aTel'),aMail:gv('aMail'),emp:gv('aEmp')};
 }
 
 function pfText(){const P=pfData();return [`Proforma Copiersa N.º ${P.num} · ${P.fecha}`,`Cliente: ${P.cli}${P.ruc?' · RUC '+P.ruc:''}`,P.tipoT+(P.eq?` · ${P.eqL}: ${P.eq}`:''),
-  ...(P.t==='3'?[...P.ren.map(([k,v])=>`${k}: ${v}`),P.est,P.inc&&'Incluye: '+P.inc]:[...P.its.map(x=>`- ${x.d} x${fq(x.q)}: USD ${f2(x.t)}`),`Subtotal: USD ${f2(P.sub)}`,P.desc&&`Descuento por contado (${P.dp}%): -USD ${f2(P.desc)}`,P.ppv&&`Parte de pago (${P.pp}): -USD ${f2(P.ppv)}`,`IVA ${P.iva}%: USD ${f2(P.iv)}`,`Total: USD ${f2(P.tot)}`]),
+  ...(P.t==='3'?[...P.ren.map(([k,v])=>`${k}: ${v}`),P.est,P.inc&&'Incluye: '+P.inc]:[...P.its.map(x=>`- ${x.d} x${fq(x.q)}: USD ${f2(x.t)}`),`Subtotal: USD ${f2(P.sub)}`,P.desc&&`Descuento por contado (${P.dp}%): -USD ${f2(P.desc)}`,P.ppv&&`Parte de pago (${P.pp}): -USD ${f2(P.ppv)}`,(P.desc||P.ppv)&&`Subtotal con descuentos: USD ${f2(P.base)}`,`IVA ${P.iva}%: USD ${f2(P.iv)}`,`Total: USD ${f2(P.tot)}`]),
   P.pago&&'Pago: '+P.pago,P.gar&&'Garantía: '+P.gar,P.ent&&'Entrega: '+P.ent,P.hasta&&'Válida hasta: '+P.hasta,P.obs&&'Observaciones: '+P.obs,
   [P.aNom,P.aCar,P.aTel&&'Tel. '+P.aTel].filter(Boolean).join(' · ')].filter(Boolean).join(NL)}
 
@@ -142,7 +144,7 @@ function pfPaint(){
   const det=P.t==='3'
     ?`<table><tbody>${P.ren.map(([k,v])=>`<tr><td>${esc(k)}</td><td class="r"><b>${esc(v)}</b></td></tr>`).join('')||'<tr><td>Completa la tarifa.</td></tr>'}</tbody></table>${P.est?`<p>${esc(P.est)}</p>`:''}${P.inc?`<p><b>Incluye:</b> ${esc(P.inc)}</p>`:''}`
     :`<table><thead><tr><th>Descripción</th><th class="r">Cant.</th><th class="r">P. unit.</th><th class="r">Total</th></tr></thead><tbody>${P.its.map(x=>`<tr><td>${esc(x.d||'—')}</td><td class="r">${fq(x.q)}</td><td class="r">${f2(x.p)}</td><td class="r">${f2(x.t)}</td></tr>`).join('')||'<tr><td colspan="4">Sin ítems todavía.</td></tr>'}</tbody></table>
-     <div class="tot"><div><span>Subtotal</span><b>USD ${f2(P.sub)}</b></div>${P.desc?`<div><span>Descuento por contado (${P.dp}%)</span><b>−${f2(P.desc)}</b></div>`:''}${P.ppv?`<div><span>Parte de pago</span><b>−${f2(P.ppv)}</b></div>`:''}<div><span>IVA ${P.iva}%</span><b>${f2(P.iv)}</b></div><div class="g"><span>Total</span><span>USD ${f2(P.tot)}</span></div></div>`;
+     <div class="tot"><div><span>Subtotal</span><b>USD ${f2(P.sub)}</b></div>${P.desc?`<div><span>Descuento por contado (${P.dp}%)</span><b>−${f2(P.desc)}</b></div>`:''}${P.ppv?`<div><span>Parte de pago</span><b>−${f2(P.ppv)}</b></div>`:''}${P.desc||P.ppv?`<div><span><b>Subtotal con descuentos</b></span><b>USD ${f2(P.base)}</b></div>`:''}<div><span>IVA ${P.iva}%</span><b>${f2(P.iv)}</b></div><div class="g"><span>Total</span><span>USD ${f2(P.tot)}</span></div></div>`;
   $('paper').innerHTML=`<div class="ph"><div><div class="brand"><img src="logo-copiersa.jpg" alt="Copiersa"></div><div class="emp"><b>${CPS.raz}</b> · RUC ${CPS.ruc}<br>${CPS.mat}<br>${CPS.tel} · ${CPS.mail}${P.emp?'<br>'+esc(P.emp):''}</div></div><div class="pn"><span class="k">PROFORMA</span>N.º<b>${esc(P.num||'—')}</b>${esc(P.fecha)}${P.hasta?`<br>Válida hasta ${esc(P.hasta)}`:''}</div></div>
     <div class="cn">${esc(P.cli||'Cliente')}</div><div class="cl">${row('RUC',P.ruc)}${row('Contacto',P.con)}${row('Correo',P.mail)}${row('Teléfono',P.tel)}${row('Dirección',P.dir)}</div>
     <h3 style="font-size:26px;text-align:center;text-transform:uppercase;letter-spacing:.04em;margin:14px 0 10px">${esc(P.tipoT)}</h3>${P.eq?`<p style="color:#555">${P.eqL}: ${esc(P.eq)}</p>`:''}${det}
@@ -159,7 +161,7 @@ function pfItems(){$('fIts').innerHTML=pfIt.map((x,i)=>`<div class="it"><input d
 const PPR={rg:'Referencia: Ricoh grande hasta USD 200; puede ser más según su estado.',rp:'Referencia: Ricoh pequeño USD 80 a 100.',ot:'Referencia: otras marcas, tope USD 50.'};
 function ppFicha(){$('ppMod').value=gv('modelo');$('ppSer').value=gv('serie');$('ppCon').value=gv('actual')}
 function pfMode(ch){
-  const t=$('fTipo').value;$('fItC').hidden=t==='3';$('fRen').hidden=t!=='3';$('fPagoW').hidden=t==='3';$('fDescW').hidden=t==='3';$('fPP').hidden=t!=='2';$('ppRef').textContent=PPR[$('ppTip').value]||'';
+  const t=$('fTipo').value;$('fItC').hidden=t==='3';$('fRen').hidden=t!=='3';$('fPagoW').hidden=t==='3';$('fDescW').hidden=t==='3';$('fPP').hidden=t!=='2';$('fRepW').hidden=t!=='1';$('ppRef').textContent=PPR[$('ppTip').value]||'';
   if(ch){$('fDesc').value=t==='2'?10:0;if(t==='2'&&!gv('fGar'))$('fGar').value='12 meses / 100.000 clics'}
   $('fQa').innerHTML=(QA[t]||[]).map((d,i)=>`<button type="button" data-q="${i}">+ ${esc(d.replace(': ',''))}</button>`).join('')+'<button type="button" data-q="x">+ Otro ítem</button>';
   $('fQn').textContent=t==='2'?'Pon el precio del equipo nuevo. La parte de pago va en su propio apartado, abajo.':t==='1'?'Escribe el precio de cada ítem.':'';
@@ -180,7 +182,7 @@ function pfOpen(){
 window.pfOpen=pfOpen;
 
 function pfSnap(){const o={it:pfIt,pfEq,t:new Date().toLocaleString('es-EC')};PF_F.forEach(f=>o[f]=$(f).value);return o}
-function pfLoad(o){PF_F.forEach(f=>{if(o[f]!=null)$(f).value=o[f]});pfEq=o.pfEq||'';pfIt=Array.isArray(o.it)?JSON.parse(JSON.stringify(o.it)):[];pfItems();pfMode(false);pfPaint()}
+function pfLoad(o){if(o.fRep==null)$('fRep').value='p';PF_F.forEach(f=>{if(o[f]!=null)$(f).value=o[f]});pfEq=o.pfEq||'';pfIt=Array.isArray(o.it)?JSON.parse(JSON.stringify(o.it)):[];pfItems();pfMode(false);pfPaint()}
 function pfStore(){try{return JSON.parse(localStorage.getItem('pf_hist')||'[]')}catch(e){return[]}}
 const pfPre=()=>{const h=pfStore().map(v=>v.fNum);return (window.PF_PRESET||[]).map((v,i)=>[v,i]).filter(([v])=>!h.includes(v.fNum))};
 function pfList(){$('fList').innerHTML=pfPre().map(([v,i])=>`<li><span><b>Preparada</b> · ${esc(v.fNum||'')} · ${esc(v.fCli||'')} · ${esc(v.titulo||'')}</span><button data-p="${i}">Abrir</button></li>`).join('')+pfStore().map((v,i)=>`<li><span>${esc(v.fNum||'')} · ${esc(v.fCli||'Sin cliente')} · ${esc(v.t||'')}</span><button data-i="${i}">Abrir</button></li>`).join('')}
@@ -212,7 +214,7 @@ function pfPdf(){
     y+=7.5;
     P.its.forEach(x=>{const ls=d.splitTextToSize(x.d||'-',104);chk(ls.length*4.4+4);B(0,10,30);ls.forEach((l,i)=>d.text(l,L,y+i*4.4));T(fq(x.q),138,{align:'right'});T(f2(x.p),164,{align:'right'});T(f2(x.t),R,{align:'right'});y+=(ls.length-1)*4.4+2.5;d.setDrawColor(225);d.setLineWidth(.2);d.line(L,y,R,y);y+=5});
     const tr=(k,v,b)=>{chk(8);B(b,b?12:10,b?22:50);T(k,112);T('USD '+f2(v),R,{align:'right'});y+=b?7:5.5};
-    y+=1;tr('Subtotal',P.sub);if(P.desc)tr(`Descuento por contado (${P.dp}%)`,-P.desc);if(P.ppv)tr('Parte de pago',-P.ppv);tr(`IVA ${P.iva}%`,P.iv);
+    y+=1;tr('Subtotal',P.sub);if(P.desc)tr(`Descuento por contado (${P.dp}%)`,-P.desc);if(P.ppv)tr('Parte de pago',-P.ppv);if(P.desc||P.ppv)tr('Subtotal con descuentos',P.base,1);tr(`IVA ${P.iva}%`,P.iv);
     y+=1.5;chk(10);d.setFillColor(...NAVY);d.rect(110,y-5.2,R-110,8,'F');B(1,12,255);T('TOTAL',112);T('USD '+f2(P.tot),R-2,{align:'right'});y+=7;
   }
   y+=3;const s=(hh,t)=>{if(!t)return;chk(12);B(1,10,NAVY);T(hh,L);y+=4.8;B(0,9.5,50);para(t);y+=1.5};
