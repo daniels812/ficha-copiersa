@@ -81,7 +81,11 @@ body.cli .int{display:none}
       <div><label for="modelo">Modelo</label><input id="modelo" placeholder="IMC3000"></div>
       <div><label for="serie">Serie</label><input id="serie"></div>
       <div><label for="tipo">Situación</label><select id="tipo"><option>Vendido</option><option>Arriendo</option><option>ALL IN</option><option>Mantenimiento</option><option>Demo</option></select></div>
-      <div><label for="actual">Contador actual</label><input id="actual" type="number" inputmode="numeric" placeholder="Foto del contador"></div>
+      <div><label for="color">Tipo de equipo</label><select id="color"><option value="bn">Blanco y negro</option><option value="co">Color</option></select></div>
+      <div hidden><label for="aBn">Contador B/N</label><input id="aBn" type="number" inputmode="numeric" placeholder="Foto del contador"></div>
+      <div hidden><label for="aCo">Contador color</label><input id="aCo" type="number" inputmode="numeric" placeholder="Foto del contador"></div>
+      <div><label for="actual" id="lAct">Contador actual</label><input id="actual" type="number" inputmode="numeric" placeholder="Foto del contador"></div>
+      <div><label for="fAct">Fecha del contador</label><input id="fAct" type="date"></div>
     </div>
     <label>Cortes (fecha y contador de cada uno, del CRM)</label>
     <div class="hist" id="hist"></div>
@@ -240,10 +244,10 @@ body.res main,body.res #prop{display:none}body.res #resu{display:block}
 const $=id=>document.getElementById(id);
 const cortes=[['inst','Instalación o venta'],['vis','Última visita técnica'],['prev','Último preventivo'],['oh','Último overhaul'],['kit','Último cambio de kit'],['rec','Corte reciente (hace 3 o 12 meses)']];
 $('hist').innerHTML='<span class="h">Corte</span><span class="h">Fecha</span><span class="h">Contador</span>'+cortes.map(([k,l])=>`<span>${l}</span><input id="d_${k}" type="date" aria-label="Fecha ${l}"><input id="c_${k}" type="number" inputmode="numeric" aria-label="Contador ${l}">`).join('');
-const fields=['cliente','contacto','problemas','modelo','serie','tipo','actual','primer','recom','intPrev','vidaKit','vidaEq','intOH','vidaClics','clic','minimo','inv','pventa','pant','saldo',...cortes.flatMap(([k])=>['d_'+k,'c_'+k])];
+const fields=['cliente','contacto','problemas','modelo','serie','tipo','color','aBn','aCo','actual','fAct','primer','recom','intPrev','vidaKit','vidaEq','intOH','vidaClics','clic','minimo','inv','pventa','pant','saldo',...cortes.flatMap(([k])=>['d_'+k,'c_'+k])];
 let satis='';
-const EQ0=[];
-let EQ=(()=>{try{const x=JSON.parse(localStorage.getItem('ficha_eq')||'null');if(Array.isArray(x)&&x.length)return x}catch(e){}return EQ0})();
+const EQ0=[].concat(window.EQ_RUTA||[]);
+let EQ=(()=>{try{const x=JSON.parse(localStorage.getItem('ficha_eq')||'null');if(Array.isArray(x)&&x.length){const s=new Set(EQ0.map(e=>e.serie));return EQ0.concat(x.filter(e=>!s.has(e.serie)))}}catch(e){}return EQ0})();
 const lbl=e=>`${e.cliente} · ${e.modelo} · ${e.serie}`;
 const corto=s=>s.replace('UNIDAD EDUCATIVA PARTICULAR ','U.E. ');
 const normq=s=>(s||'').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
@@ -252,16 +256,17 @@ const cutOf=e=>{const c={};cortes.forEach(([k])=>{const v=e.c[k];c[k]={d:v?pd(v[
 const num=id=>{const v=parseFloat($(id).value);return isNaN(v)?null:v};
 const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
 const pd=s=>{if(!s)return null;const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
-const meses=d=>d?Math.max((today()-d)/864e5/30.44,0):null;
+let REF=null;const meses=d=>d?Math.max(((REF||today())-d)/864e5/30.44,0):null;
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const f0=n=>n==null?'—':Math.round(n).toLocaleString('es-EC');
 const f2=n=>n==null?'—':n.toLocaleString('es-EC',{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const col=p=>p>=100?'var(--bad)':p>=80?'var(--warn)':'var(--ok)';
 const meter=(t,val,max,txt)=>{if(val==null||!max)return'';const p=val/max*100;return`<div class="meter"><div class="t"><span>${t}</span><b>${txt||Math.round(p)+'%'}</b></div><div class="bar"><i style="width:${Math.min(p,100)}%;background:${col(p)}"></i></div></div>`};
 
-function calc(){const cut={};cortes.forEach(([k])=>cut[k]={d:pd($('d_'+k).value),c:num('c_'+k)});return calcFrom(num('actual'),cut,pd($('primer').value))}
-function calcFrom(A,cut,primerD){
-  const r={A};
+function calc(){const cut={};cortes.forEach(([k])=>cut[k]={d:pd($('d_'+k).value),c:num('c_'+k)});return calcFrom(num('actual'),cut,pd($('primer').value),pd($('fAct').value))}
+function calcFrom(A,cut,primerD,ref){
+  REF=ref||null;const r={A};
   const since=k=>A!=null&&cut[k].c!=null?A-cut[k].c:null;
   r.tot=since('inst');r.mInst=meses(cut.inst.d);
   r.prom=r.tot!=null&&r.mInst>=0.5?r.tot/r.mInst:null;
@@ -273,7 +278,7 @@ function calcFrom(A,cut,primerD){
   const best=[['overhaul',cut.oh.c],['cambio de kit',cut.kit.c]].filter(x=>x[1]!=null).sort((a,b)=>b[1]-a[1])[0];
   r.ohk=best?(A!=null?A-best[1]:null):r.tot;r.ohkLbl=best?'desde el último '+best[0]:'desde la instalación (sin overhaul ni kit registrado)';
   r.uso=r.pm!=null&&r.recom?r.pm/r.recom*100:null;
-  r.edad=r.mCop??r.mInst;
+  r.edad=r.mCop??r.mInst;REF=null;
   return r;
 }
 
@@ -338,16 +343,21 @@ function render(){
   save('draft');
 }
 
+const isColor=m=>/\(color\)|^\s*(IMC|MPC|SPC|IM\s?C|MP\s?C)/i.test(m||'');
+function colorUI(){const co=$('color').value==='co';$('aBn').parentNode.hidden=!co;$('aCo').parentNode.hidden=!co;$('lAct').textContent=co?'Total (B/N + color)':'Contador actual';$('actual').readOnly=co&&($('aBn').value!==''||$('aCo').value!=='')}
+const stamp=()=>{$('fAct').value=iso(today())};
+function sumAct(){if($('color').value!=='co')return;const b=$('aBn').value,c=$('aCo').value;if(b!==''||c!=='')$('actual').value=(+b||0)+(+c||0);colorUI()}
+function splitTxt(){const b=$('aBn').value,c=$('aCo').value;return $('color').value==='co'&&(b!==''||c!=='')?` (B/N ${f0(+b||0)} · color ${f0(+c||0)})`:''}
 function snap(){const o={satis,t:new Date().toLocaleString('es-EC')};fields.forEach(f=>o[f]=$(f).value);return o}
-function load(o){fields.forEach(f=>{if(o[f]!=null)$(f).value=o[f]});if(+$('vidaEq').value>15)$('vidaEq').value=3;if(!$('intOH').value)$('intOH').value=150000;satis=o.satis||'';paintSeg();render()}
+function load(o){fields.forEach(f=>{if(o[f]!=null)$(f).value=o[f]});if(!o.fAct)$('fAct').value=iso(today());if(!o.color)$('color').value=isColor(o.modelo)?'co':'bn';colorUI();if(+$('vidaEq').value>15)$('vidaEq').value=3;if(!$('intOH').value)$('intOH').value=150000;satis=o.satis||'';paintSeg();render()}
 function store(){try{return JSON.parse(localStorage.getItem('ficha_hist')||'[]')}catch(e){return[]}}
 function save(k){try{if(k==='draft')localStorage.setItem('ficha_draft',JSON.stringify(snap()))}catch(e){}}
 function paintSeg(){document.querySelectorAll('#satis button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===satis))}
 function list(){const h=store();$('hlist').innerHTML=h.map((v,i)=>`<li><span>${esc(v.t)} · ${esc(v.cliente||'Sin nombre')} · ${esc(v.modelo||'')}</span><button data-i="${i}">Abrir</button></li>`).join('')}
 
-function resumen(){const r=calc();return [`Visita ${new Date().toLocaleDateString('es-EC')} · ${$('cliente').value}`,`Equipo: ${$('modelo').value} ${$('serie').value} (${$('tipo').value})`,`Contador actual: ${f0(r.A)}`,`Total procesado: ${f0(r.tot)} · Promedio mensual: ${f0(r.prom)}${r.promRec!=null?' (reciente '+f0(r.promRec)+')':''} · Meses de uso: ${r.mInst==null?'—':Math.round(r.mInst)}${r.mCop!=null?' ('+Math.round(r.mCop)+' en Copiersa)':''}`,`Desde último preventivo: ${f0(r.prev)} · Desde último kit: ${f0(r.kit)}`,`Cliente: ${satis||'—'}${$('problemas').value?' · '+$('problemas').value:''}`,`Estado: ${$('estado').textContent}`].join('\n')}
+function resumen(){const r=calc();return [`Visita ${new Date().toLocaleDateString('es-EC')} · ${$('cliente').value}`,`Equipo: ${$('modelo').value} ${$('serie').value} (${$('tipo').value})`,`Contador actual: ${f0(r.A)}${splitTxt()}${$('fAct').value?' al '+pd($('fAct').value).toLocaleDateString('es-EC'):''}`,`Total procesado: ${f0(r.tot)} · Promedio mensual: ${f0(r.prom)}${r.promRec!=null?' (reciente '+f0(r.promRec)+')':''} · Meses de uso: ${r.mInst==null?'—':Math.round(r.mInst)}${r.mCop!=null?' ('+Math.round(r.mCop)+' en Copiersa)':''}`,`Desde último preventivo: ${f0(r.prev)} · Desde último kit: ${f0(r.kit)}`,`Cliente: ${satis||'—'}${$('problemas').value?' · '+$('problemas').value:''}`,`Estado: ${$('estado').textContent}`].join('\n')}
 
-function loadEq(e){['cliente','contacto','modelo','serie','tipo','primer'].forEach(k=>$(k).value=e[k]||'');$('actual').value=e.actual??'';cortes.forEach(([k])=>{const v=e.c[k];$('d_'+k).value=v?v[0]:'';$('c_'+k).value=v?v[1]:''});$('crmNote').textContent=e.nota||'';$('q').value='';buscar();render()}
+function loadEq(e){['cliente','contacto','modelo','serie','tipo','primer'].forEach(k=>$(k).value=e[k]||'');$('actual').value=e.actual??'';$('fAct').value=e.actual!=null&&e.fActual?e.fActual:iso(today());$('color').value=isColor(e.modelo)?'co':'bn';$('aBn').value=e.bn??'';$('aCo').value=e.co??'';sumAct();colorUI();cortes.forEach(([k])=>{const v=e.c[k];$('d_'+k).value=v?v[0]:'';$('c_'+k).value=v?v[1]:''});$('crmNote').textContent=e.nota||'';$('q').value='';buscar();render()}
 $('q').addEventListener('input',e=>{e.stopPropagation();buscar()});
 let DLX=null;try{window.claude&&window.claude.use&&window.claude.use('downloads').then(d=>{if(d)DLX=d}).catch(()=>{})}catch(e){}
 window.fichaSave=(blob,fn)=>{if(DLX)return DLX.save({filename:fn,data:blob});return new Promise((ok,ko)=>{try{const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);ok()}catch(e){ko(e)}})};
@@ -358,16 +368,19 @@ $('eqExp').onclick=()=>{const blob=new Blob([JSON.stringify({app:'ficha-copiersa
 $('eqImp').onclick=()=>$('eqFile').click();
 $('eqFile').onchange=()=>{const f=$('eqFile').files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(r.result),x=Array.isArray(o)?o:o.eq;
  if(!Array.isArray(x)||!x.every(e=>e&&typeof e==='object'&&typeof e.cliente==='string'&&typeof e.modelo==='string'))throw 0;
- EQ=x.map(e=>({cliente:String(e.cliente),contacto:String(e.contacto||''),modelo:String(e.modelo),serie:String(e.serie||''),tipo:String(e.tipo||''),primer:String(e.primer||''),actual:typeof e.actual==='number'?e.actual:null,fActual:e.fActual?String(e.fActual):undefined,c:e.c&&typeof e.c==='object'?e.c:{},nota:String(e.nota||'')}));
+ EQ=x.map(e=>({cliente:String(e.cliente),contacto:String(e.contacto||''),modelo:String(e.modelo),serie:String(e.serie||''),tipo:String(e.tipo||''),primer:String(e.primer||''),actual:typeof e.actual==='number'?e.actual:null,fActual:e.fActual?String(e.fActual):undefined,bn:typeof e.bn==='number'?e.bn:undefined,co:typeof e.co==='number'?e.co:undefined,c:e.c&&typeof e.c==='object'?e.c:{},nota:String(e.nota||'')}));
  localStorage.setItem('ficha_eq',JSON.stringify(EQ));$('eqMsg').textContent=EQ.length+' equipos cargados en este iPad.';buscar()}catch(e){$('eqMsg').textContent='Ese archivo no es una lista de clientes de la ficha.'}$('eqFile').value=''};r.readAsText(f)};
 $('res').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b)loadEq(EQ[+b.dataset.i])});
 function estadoDe(r){const pP=r.prev!=null&&r.intPrev?r.prev/r.intPrev*100:0,pO=r.ohk!=null&&r.intOH?r.ohk/r.intOH*100:0,pE=r.edad!=null&&r.vidaEq?r.edad/r.vidaEq*100:0;return r.A==null?['Sin contador','warn']:pE>=100?['Evaluar cambio de equipo','bad']:pO>=100?['Toca overhaul','bad']:pP>=100?['Toca preventivo','bad']:pP>=80||pO>=80?['Mantenimiento próximo','warn']:['Bien','ok']}
 const pc=(v,m)=>v!=null&&m?Math.round(v/m*100)+'%':'—';
 function resumenCli(){const cli=$('cliente').value.trim();const lst=EQ.filter(e=>e.cliente===cli);$('rCli').textContent=cli||'Elige primero un equipo del cliente';
- $('rBody').innerHTML=lst.map(e=>{const r=calcFrom(e.actual??null,cutOf(e),pd(e.primer));const[st,c]=estadoDe(r);return`<tr data-i="${EQ.indexOf(e)}"><td><b>${esc(e.modelo)}</b><br><span class="note">${esc(e.serie)}</span></td><td>${f0(r.A)}</td><td>${f0(r.tot)}</td><td>${f0(r.pm)}</td><td>${r.mInst==null?'—':Math.round(r.mInst)}</td><td>${pc(r.prev,r.intPrev)}</td><td>${pc(r.ohk,r.intOH)}</td><td>${r.edad==null?'—':(r.edad/12).toFixed(1).replace('.',',')}</td><td style="color:var(--${c});font-weight:700">${st}</td></tr>`}).join('')||'<tr><td colspan="9">No hay equipos cargados de este cliente.</td></tr>';view('r')}
+ $('rBody').innerHTML=lst.map(e=>{const r=calcFrom(e.actual??null,cutOf(e),pd(e.primer),pd(e.fActual));const[st,c]=estadoDe(r);return`<tr data-i="${EQ.indexOf(e)}"><td><b>${esc(e.modelo)}</b><br><span class="note">${esc(e.serie)}</span></td><td>${f0(r.A)}</td><td>${f0(r.tot)}</td><td>${f0(r.pm)}</td><td>${r.mInst==null?'—':Math.round(r.mInst)}</td><td>${pc(r.prev,r.intPrev)}</td><td>${pc(r.ohk,r.intOH)}</td><td>${r.edad==null?'—':(r.edad/12).toFixed(1).replace('.',',')}</td><td style="color:var(--${c});font-weight:700">${st}</td></tr>`}).join('')||'<tr><td colspan="9">No hay equipos cargados de este cliente.</td></tr>';view('r')}
 $('bRes').onclick=resumenCli;
 $('rBody').addEventListener('click',e=>{const t=e.target.closest('tr[data-i]');if(t){loadEq(EQ[+t.dataset.i]);view('v')}});
 $('rBack').onclick=()=>view('v');
+$('aBn').addEventListener('input',()=>{stamp();sumAct()});$('aCo').addEventListener('input',()=>{stamp();sumAct()});$('actual').addEventListener('input',stamp);
+$('color').addEventListener('change',()=>{if($('color').value!=='co'){$('aBn').value='';$('aCo').value=''}colorUI();render()});
+$('modelo').addEventListener('input',()=>{if($('aBn').value===''&&$('aCo').value===''){$('color').value=isColor($('modelo').value)?'co':'bn';colorUI()}});
 document.querySelector('main').addEventListener('input',render);
 document.querySelector('main').addEventListener('change',render);
 $('satis').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;satis=b.dataset.v;paintSeg();render()});
@@ -390,9 +403,9 @@ $('prop').addEventListener('click',e=>{const b=e.target.closest('.pick');if(!b)r
 $('pCopy').onclick=async()=>{const g=k=>$('t_'+k).value;const t=[`Propuesta Copiersa · ${$('pCli').textContent} · ${new Date().toLocaleDateString('es-EC')}`,$('pEst').textContent,`1. Reparación (simple o completa)`,`2. Actualizar el equipo`,`3. Outsourcing: mínimo USD ${g('min')} + IVA, clic B/N ${g('bn')}, color ${g('co')}, papel +${g('pa')}. Incluye: ${$('pInc').value}`,elegida?`Opción elegida: ${elegida}`:'',$('pObs').value?`Observaciones: ${$('pObs').value}`:''].filter(Boolean).join('\n');try{await navigator.clipboard.writeText(t);$('pMsg').textContent='Propuesta copiada.'}catch(e){$('pMsg').textContent='No se pudo copiar en este navegador.'}};
 $('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText(resumen());$('msg').textContent='Resumen copiado. Pégalo en el CRM o en WhatsApp.'}catch(e){$('msg').textContent='No se pudo copiar en este navegador.'}};
 $('bSave').onclick=()=>{try{const h=store();h.unshift(snap());localStorage.setItem('ficha_hist',JSON.stringify(h.slice(0,50)));list();$('msg').textContent='Visita guardada en este iPad.'}catch(e){$('msg').textContent='Este navegador no permite guardar.'}};
-$('bNew').onclick=()=>{fields.forEach(f=>{const el=$(f);el.value=el.defaultValue||''});$('intPrev').value=15000;$('vidaEq').value=3;$('intOH').value=150000;$('clic').value=0.02;$('minimo').value=100;$('saldo').value=0;satis='';paintSeg();render();$('msg').textContent='Ficha en blanco.'};
+$('bNew').onclick=()=>{fields.forEach(f=>{const el=$(f);el.value=el.defaultValue||''});$('intPrev').value=15000;$('vidaEq').value=3;$('intOH').value=150000;$('clic').value=0.02;$('minimo').value=100;$('saldo').value=0;satis='';$('color').value='bn';$('fAct').value=iso(today());colorUI();paintSeg();render();$('msg').textContent='Ficha en blanco.'};
 $('hlist').onclick=e=>{const b=e.target.closest('button');if(b)load(store()[+b.dataset.i])};
-try{const d=JSON.parse(localStorage.getItem('ficha_draft')||'null');if(d)load(d);else render()}catch(e){render()}
+try{const d=JSON.parse(localStorage.getItem('ficha_draft')||'null');if(d)load(d);else{$('fAct').value=iso(today());colorUI();render()}}catch(e){render()}
 list();
 window.ficha={$,calc,esc,f0,f2,pd,elegida:()=>elegida};
 }
