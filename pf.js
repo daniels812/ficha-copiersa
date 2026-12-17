@@ -55,7 +55,7 @@ sec.innerHTML=`<div>
  </div>
  <div class="card"><h2>Pago y condiciones</h2>
   <div class="row">
-   <div id="fPagoW"><label for="fPago">Forma de pago</label><select id="fPago"><option value="c">Contado</option><option value="t3">Tarjeta, 3 meses sin intereses</option><option value="t6">Banco Pichincha, 6 meses sin intereses</option><option value="cd">Crédito directo 50 / 25 / 25</option><option value="o">Otra (en observaciones)</option></select></div>
+   <div id="fPagoW"><label for="fPago">Forma de pago</label><select id="fPago"><option value="c">Contado</option><option value="t3">Tarjeta, 3 meses sin intereses</option><option value="t6">Banco Pichincha, 6 meses sin intereses</option><option value="ct6">Contado o Banco Pichincha 6 meses</option><option value="cd">Crédito directo 50 / 25 / 25</option><option value="o">Otra (en observaciones)</option></select></div>
    <div id="fDescW"><label for="fDesc">Descuento por contado (%)</label><input id="fDesc" type="number" step="any" inputmode="decimal" value="0"></div>
    <div><label for="fIva">IVA (%)</label><input id="fIva" type="number" step="any" inputmode="decimal" value="15"></div>
    <div><label for="fEnt">Entrega / instalación</label><input id="fEnt"></div>
@@ -95,8 +95,15 @@ let pfIt=[],DL=null;
 const gv=id=>$(id).value.trim();
 const two=n=>String(n).padStart(2,'0');
 const hoyS=()=>{const d=new Date();return `${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}`};
-const pfNum=()=>{const d=new Date();return `P${String(d.getFullYear()).slice(2)}${two(d.getMonth()+1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}`};
-const eqTxt=()=>[gv('modelo'),gv('serie')&&'serie '+gv('serie')].filter(Boolean).join(', ');
+const pfNum=()=>{const y=new Date().getFullYear(),re=new RegExp('^PFI-'+y+'-(\\d+)$');let n=0;try{n=+localStorage.getItem('pf_seq_'+y)||0}catch(e){}
+  (window.PF_PRESET||[]).concat(pfStore()).forEach(v=>{const m=re.exec(v.fNum||'');if(m)n=Math.max(n,+m[1])});n++;try{localStorage.setItem('pf_seq_'+y,n)}catch(e){}return `PFI-${y}-${String(n).padStart(4,'0')}`};
+// Números antiguos de las proformas preparadas: se pasan al consecutivo nuevo en lo guardado.
+(function(){const R={'P261217-MAT1':'PF-2026-0001','P261217-MAT2':'PF-2026-0002','P261217-MAT3':'PF-2026-0003','P261217-MAT4':'PF-2026-0004','P261217-SAL1':'PF-2026-0005'};
+  try{const h=JSON.parse(localStorage.getItem('pf_hist')||'[]');let ch=0;h.forEach(v=>{const nn=R[v.fNum];if(!nn)return;ch=1;
+    if(/MAT[123]$/.test(v.fNum)&&v.fPago==='c')v.fPago='ct6';v.fObs=String(v.fObs||'').replace(/\s*Forma de pago:[^]*$/,'').trim();v.fNum=nn});
+   if(ch)localStorage.setItem('pf_hist',JSON.stringify(h))}catch(e){}})();
+let pfEq='';
+const eqTxt=()=>pfEq||[gv('modelo'),gv('serie')&&'serie '+gv('serie')].filter(Boolean).join(', ');
 const fc=n=>n.toLocaleString('es-EC',{minimumFractionDigits:2,maximumFractionDigits:3});
 const fq=q=>Number.isInteger(q)?String(q):q.toLocaleString('es-EC');
 const TIPO={1:'Reparación y mantenimiento',2:'Venta de equipo',3:'Renta / outsourcing'};
@@ -116,7 +123,7 @@ function pfData(){
   const ren=[['Pago mínimo mensual',isNaN(mn)?'':`USD ${f2(mn)} + IVA`],['Clic blanco y negro',isNaN(bn)?'':`USD ${fc(bn)}`],['Clic color',isNaN(co)?'':`USD ${fc(co)}`],['Papel incluido, por clic',isNaN(pa)||!pa?'':`+USD ${fc(pa)}`],['Escaneo',isNaN(es)?'':`Sin costo hasta igualar los clics impresos del mes; el excedente, USD ${fc(es)} c/u`],['Plazo del contrato',gv('rPlazo')?gv('rPlazo')+' meses':'']].filter(x=>x[1]);
   const mes=vol&&!isNaN(bn)?Math.max(isNaN(mn)?0:mn,vol*bn):null;
   const est=mes!=null?`Con ${f0(vol)} páginas B/N al mes: USD ${f2(mes)} + IVA al mes${isNaN(es)?'':`, con hasta ${f0(vol)} escaneos sin costo`}.${pa?` Con papel incluido suma USD ${f2(vol*pa)} + IVA.`:''}`:'';
-  const PG={c:`Contado${dp?`, con ${dp}% de descuento`:''}.`,t3:`Tarjeta de crédito de cualquier banco, 3 meses sin intereses: 3 cuotas de USD ${f2(tot/3)}.`,t6:`Tarjeta Banco Pichincha, 6 meses sin intereses: 6 cuotas de USD ${f2(tot/6)}.`,cd:`Crédito directo: USD ${f2(tot*.5)} a la aprobación, USD ${f2(tot*.25)} a 30 días y USD ${f2(tot*.25)} a 60 días.`,o:'Según lo acordado (ver observaciones).'};
+  const PG={c:`Contado${dp?`, con ${dp}% de descuento`:''}.`,t3:`Tarjeta de crédito de cualquier banco, 3 meses sin intereses: 3 cuotas de USD ${f2(tot/3)}.`,t6:`Tarjeta Banco Pichincha, 6 meses sin intereses: 6 cuotas de USD ${f2(tot/6)}.`,ct6:`Contado, o tarjeta Banco Pichincha a 6 meses sin intereses: 6 cuotas de USD ${f2(tot/6)}.`,cd:`Crédito directo: USD ${f2(tot*.5)} a la aprobación, USD ${f2(tot*.25)} a 30 días y USD ${f2(tot*.25)} a 60 días.`,o:'Según lo acordado (ver observaciones).'};
   const fmt=d=>d?d.toLocaleDateString('es-EC'):'';
   return {t,tipoT:TIPO[t],num:gv('fNum'),fecha:fmt(fe),hasta:fe&&vd?fmt(new Date(fe.getTime()+vd*864e5)):'',
     cli:gv('fCli'),ruc:gv('fRuc'),con:gv('fCon'),mail:gv('fMail'),tel:gv('fTel'),dir:gv('fDir'),
@@ -172,10 +179,11 @@ function pfOpen(){
 }
 window.pfOpen=pfOpen;
 
-function pfSnap(){const o={it:pfIt,t:new Date().toLocaleString('es-EC')};PF_F.forEach(f=>o[f]=$(f).value);return o}
-function pfLoad(o){PF_F.forEach(f=>{if(o[f]!=null)$(f).value=o[f]});pfIt=Array.isArray(o.it)?o.it:[];pfItems();pfMode(false);pfPaint()}
+function pfSnap(){const o={it:pfIt,pfEq,t:new Date().toLocaleString('es-EC')};PF_F.forEach(f=>o[f]=$(f).value);return o}
+function pfLoad(o){PF_F.forEach(f=>{if(o[f]!=null)$(f).value=o[f]});pfEq=o.pfEq||'';pfIt=Array.isArray(o.it)?JSON.parse(JSON.stringify(o.it)):[];pfItems();pfMode(false);pfPaint()}
 function pfStore(){try{return JSON.parse(localStorage.getItem('pf_hist')||'[]')}catch(e){return[]}}
-function pfList(){$('fList').innerHTML=pfStore().map((v,i)=>`<li><span>${esc(v.fNum||'')} · ${esc(v.fCli||'Sin cliente')} · ${esc(v.t||'')}</span><button data-i="${i}">Abrir</button></li>`).join('')}
+const pfPre=()=>{const h=pfStore().map(v=>v.fNum);return (window.PF_PRESET||[]).map((v,i)=>[v,i]).filter(([v])=>!h.includes(v.fNum))};
+function pfList(){$('fList').innerHTML=pfPre().map(([v,i])=>`<li><span><b>Preparada</b> · ${esc(v.fNum||'')} · ${esc(v.fCli||'')} · ${esc(v.titulo||'')}</span><button data-p="${i}">Abrir</button></li>`).join('')+pfStore().map((v,i)=>`<li><span>${esc(v.fNum||'')} · ${esc(v.fCli||'Sin cliente')} · ${esc(v.t||'')}</span><button data-i="${i}">Abrir</button></li>`).join('')}
 function pfKeep(quiet){try{const h=pfStore().filter(v=>v.fNum!==gv('fNum'));h.unshift(pfSnap());localStorage.setItem('pf_hist',JSON.stringify(h.slice(0,50)));pfList();if(!quiet)msg('Proforma guardada en este iPad.')}catch(e){if(!quiet)msg('Este navegador no permite guardar.')}}
 
 function pfPdf(){
@@ -225,8 +233,8 @@ $('fQa').addEventListener('click',e=>{const b=e.target.closest('button[data-q]')
   pfIt.push(x);pfItems();pfPaint();const rows=$('fIts').querySelectorAll('.it'),last=rows[rows.length-1];if(last)last.querySelector(!x.d||x.d.endsWith(': ')?'[data-k=d]':'[data-k=p]').focus()});
 $('fCopy').onclick=async()=>{try{await navigator.clipboard.writeText(pfText());msg('Proforma copiada. Pégala en WhatsApp o en un correo.')}catch(e){msg('No se pudo copiar en este navegador.')}};
 $('fSave').onclick=()=>pfKeep(false);
-$('fNew').onclick=()=>{PF_F.filter(f=>!KEEP.includes(f)).forEach(f=>{const el=$(f);el.value=el.tagName==='SELECT'?el.options[0].value:el.defaultValue||''});$('fTipo').dataset.u='';pfIt=[];pfOpen();msg('Proforma nueva, con los datos de la ficha.')};
-$('fList').onclick=e=>{const b=e.target.closest('button[data-i]');if(b){const o=pfStore()[+b.dataset.i];if(o){pfLoad(o);msg('Proforma abierta.')}}};
+$('fNew').onclick=()=>{pfEq='';PF_F.filter(f=>!KEEP.includes(f)).forEach(f=>{const el=$(f);el.value=el.tagName==='SELECT'?el.options[0].value:el.defaultValue||''});$('fTipo').dataset.u='';pfIt=[];pfOpen();msg('Proforma nueva, con los datos de la ficha.')};
+$('fList').onclick=e=>{const pb=e.target.closest('button[data-p]');if(pb){const o=(window.PF_PRESET||[])[+pb.dataset.p];if(o){pfLoad(o);pfKeep(true);msg('Proforma preparada abierta. Revísala y descarga el PDF.')}return}const b=e.target.closest('button[data-i]');if(b){const o=pfStore()[+b.dataset.i];if(o){pfLoad(o);msg('Proforma abierta.')}}};
 $('fPdf').onclick=()=>{
   if(!window.jspdf){msg('El generador de PDF aún está cargando. Intenta de nuevo en unos segundos.');return}
   let blob;try{blob=pfPdf()}catch(e){msg('No se pudo armar el PDF.');return}
@@ -236,4 +244,5 @@ $('fPdf').onclick=()=>{
 try{window.claude&&window.claude.use&&window.claude.use('downloads').then(d=>{if(d)DL=d}).catch(()=>{})}catch(e){}
 try{const d=JSON.parse(localStorage.getItem('pf_draft')||'null');if(d)pfLoad(d);else{pfItems();pfMode(false)}}catch(e){pfItems();pfMode(false)}
 pfList();
+if(pfPre().length){const dd=$('fList').closest('details');if(dd)dd.open=true}
 }}
